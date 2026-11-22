@@ -1141,7 +1141,7 @@ local _initWS = false
 _tb1:Input({
     Title="Walk Speed",
     Desc="Modifica tu velocidad de movimiento",
-    PlaceholderText="Ej: 16",
+    Placeholder="En defecto 16",
     Value=(_mvOn and _s1.WS.V ~= 16) and tostring(_s1.WS.V) or nil,
     Callback=function(t)
         local v=tonumber(t)
@@ -1160,7 +1160,7 @@ local _initTP = false
 _tb1:Input({
     Title="TP Walk",
     Desc="Distancia de teletransporte por paso",
-    PlaceholderText="Ej: 1",
+    Placeholder="En defecto 1",
     Value=(_mvOn and _s1.TP.V ~= 1) and tostring(_s1.TP.V) or nil,
     Callback=function(t)
         local v=tonumber(t)
