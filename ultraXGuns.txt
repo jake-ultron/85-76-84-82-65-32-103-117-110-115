@@ -880,11 +880,11 @@ local function _f1(st)
         }
         local ST_R, ST_F = Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.FallingDown
         local _aChar, _aH, _aHRP = nil, nil, nil
-        local _nearMelee, _nearPush, _scanT, lastFire = false, false, 0, 0
+        local _nearMelee, _nearPush, _scanT, lastFire, _blocked = false, false, 0, 0, false
         local function isInsideRing(pos)
-            local fp = Vector3.new(pos.X, 0, pos.Z)
-            local fc = Vector3.new(_arCfg.RingCenter.X, 0, _arCfg.RingCenter.Z)
-            return (fp - fc).Magnitude <= _arCfg.RingRadius end
+            local c, r = _arCfg.RingCenter, _arCfg.RingRadius
+            local dx, dz = pos.X - c.X, pos.Z - c.Z
+            return dx * dx + dz * dz <= r * r end
         local function triggerProtection(sec)
             local t = tick() + sec
             if t > _arProtectUntil then _arProtectUntil = t end end
@@ -899,7 +899,7 @@ local function _f1(st)
                             for _, it in ipairs(pl.Character:GetChildren()) do
                                 if it:IsA("Tool") then
                                     local n = it.Name:lower()
-                                    if n:find("push") or n:find("rpg") or n:find("rocket") then p = true break end end end end
+                                    if n:find("push", 1, true) or n:find("rpg", 1, true) or n:find("rocket", 1, true) then p = true break end end end end
                         if d <= 9 and not m then
                             local hum = pl.Character:FindFirstChildOfClass("Humanoid")
                             if hum and hum.Health > 0 then m = true end end end end
@@ -913,6 +913,7 @@ local function _f1(st)
             if h:GetStateEnabled(ST_F) == on then h:SetStateEnabled(ST_F, not on) end end
         local function protect(h)
             setBlock(h, true)
+            _blocked = true
             if badStates[h:GetState()] then h:ChangeState(Enum.HumanoidStateType.Running) end
             if h.PlatformStand then h.PlatformStand = false end
             if ev then
@@ -924,6 +925,7 @@ local function _f1(st)
             if not _s1.AR or _arCfg.ConstantMode then return end
             local isExp = obj:IsA("Explosion")
             if not isExp and not obj:IsA("BasePart") then return end
+            if _arProtectUntil - tick() >= 2.5 then return end
             local hrp = _aHRP
             if not hrp or not hrp.Parent then return end
             local myPos = hrp.Position
@@ -931,9 +933,11 @@ local function _f1(st)
             if isExp then
                 if (obj.Position - myPos).Magnitude <= 35 then triggerProtection(2.5) end
             else
-                if (obj.Position - myPos).Magnitude > 60 then return end
+                local o = obj.Position - myPos
+                if o.X * o.X + o.Y * o.Y + o.Z * o.Z > 3600 then return end
                 local nm = obj.Name:lower()
                 local isProj = nm:find("rocket", 1, true) or nm:find("rpg", 1, true) or nm:find("missile", 1, true) or nm:find("ball", 1, true) or nm:find("rock", 1, true) or nm:find("prop", 1, true)
+                if obj.Anchored and not isProj then return end
                 task.defer(function()
                     if obj and obj.Parent and hrp and hrp.Parent then
                         local d = (obj.Position - hrp.Position).Magnitude
@@ -946,20 +950,25 @@ local function _f1(st)
             if char ~= _aChar or not _aH or not _aH.Parent or not _aHRP or not _aHRP.Parent then
                 _aChar = char
                 _aH = char:FindFirstChildOfClass("Humanoid")
-                _aHRP = char:FindFirstChild("HumanoidRootPart") end
+                _aHRP = char:FindFirstChild("HumanoidRootPart")
+                _blocked = false end
             local hrp, h = _aHRP, _aH
             if not hrp or not h then return end
             if _arCfg.ConstantMode then protect(h) return end
             local myPos = hrp.Position
             refreshScan(myPos)
-            local allowNow = isInsideRing(myPos) and _nearMelee and not _nearPush
+            local allowNow = _nearMelee and isInsideRing(myPos) and not _nearPush
             if _nearPush then triggerProtection(1.5) end
-            if badStates[h:GetState()] and not allowNow then triggerProtection(1.5) end
-            if tick() < _arProtectUntil and not allowNow then protect(h) else setBlock(h, false) end end)
+            if not allowNow and badStates[h:GetState()] then triggerProtection(1.5) end
+            if not allowNow and tick() < _arProtectUntil then protect(h)
+            elseif _blocked then _blocked = false; setBlock(h, false) end end)
         disableBadScripts(_v8.Character)
         if _charAddedConn then _charAddedConn:Disconnect() end
         _charAddedConn = _v8.CharacterAdded:Connect(function(char)
             if _s1.AR then
+                for i = #_disabledScripts, 1, -1 do
+                    local s = _disabledScripts[i]
+                    if not s or not s.Parent then table.remove(_disabledScripts, i) end end
                 task.wait(1.5)
                 disableBadScripts(char) end end)
     else
