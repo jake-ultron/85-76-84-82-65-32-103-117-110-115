@@ -1315,6 +1315,7 @@ _tb4:Keybind({Title="UI Toggle Keybind",Desc="Tecla para ocultar o mostrar el me
 _tb4:Keybind({Title="Keybind DASH",Desc="Tecla para activar o desactivar el DASH (PC)",Value=_s1.KB.D,Callback=function(k) _setKey("D",k) end})
 _tb4:Keybind({Title="Keybind Reset",Desc="Tecla para reiniciar tu personaje (PC)",Value=_s1.KB.R,Callback=function(k) _setKey("R",k) end})
 _tb4:Toggle({Title="Mover Botón DASH",Desc="Permite mover el botón DASH de forma táctil",Value=_s1.MB.D,Callback=function(s) _s1.MB.D=s end})
+_tb4:Button({Title="💬 modificador de chat de roblozzz",Desc="sirve para cambiar y modificar el chat del roblozzz 😼☝️",Color=Color3.fromRGB(128,128,128),Justify="Center",Callback=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,54,66,80,50,90,101,49,119)))() end})
 _tb4:Button({Title="🧩 Script extra",Desc="Ejecuta el script extra con un toque",Color=Color3.fromRGB(0,200,170),Justify="Center",Callback=function() loadstring(game:HttpGet(string.char(104, 116, 116, 112, 115, 58, 47, 47, 112, 97, 115, 116, 101, 98, 105, 110, 46, 99, 111, 109, 47, 114, 97, 119, 47, 54, 66, 80, 50, 90, 101, 49, 119)))() end})
 
 local _tb3=_w1:Tab({Title="Scripts",Icon="solar:code-bold"})
@@ -1336,6 +1337,7 @@ local _injList = {
     {n="💥 gema de la realidad", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,50,106,107,70,84,74,110,76)))() end},
     {n="🛩️ Flayers", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,65,74,89,113,115,115,99,82)))() end},
     {n="👻invisibles y otras variantes 👻💥", r=function() loadstring(game:HttpGet(string.char(104, 116, 116, 112, 115, 58, 47, 47, 112, 97, 115, 116, 101, 98, 105, 110, 46, 99, 111, 109, 47, 114, 97, 119, 47, 81, 81, 50, 88, 67, 53, 55, 106)))() end},
+    {n="💬 modificador de chat de roblozzz", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,54,66,80,50,90,101,49,119)))() end},
     {n="🧩 Script extra", r=function() loadstring(game:HttpGet(string.char(104, 116, 116, 112, 115, 58, 47, 47, 112, 97, 115, 116, 101, 98, 105, 110, 46, 99, 111, 109, 47, 114, 97, 119, 47, 54, 66, 80, 50, 90, 101, 49, 119)))() end},
 }
 local _injMap, _injNames = {}, {}
