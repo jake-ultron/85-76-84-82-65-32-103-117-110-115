@@ -260,7 +260,20 @@ _c2=_v3.Heartbeat:Connect(function(dt)
   if _s1.WS.E and h.WalkSpeed~=_s1.WS.V then h.WalkSpeed=_s1.WS.V end
   if _s1.TP.E and hrp and h.MoveDirection.Magnitude>0 then local dtC=dt>0.05 and 0.016 or dt; hrp.CFrame=hrp.CFrame+(h.MoveDirection*(_s1.TP.V*dtC*60)) end end end)
 _c4=_v3.Stepped:Connect(function() if _s1.NC and _v8.Character then for _,v in pairs(_v8.Character:GetChildren()) do if v:IsA("BasePart") and v.CanCollide then v.CanCollide=false end end end end)
-local function _f2() if _s1.ER.IT then return end; _s1.ER.IT=true; local c=_v8.Character; local hrp=c and c:FindFirstChild("HumanoidRootPart"); local hum=c and c:FindFirstChildOfClass("Humanoid"); if c and hrp and hum then for _,v in pairs(c:GetDescendants()) do if (v:IsA("Weld") or v:IsA("WeldConstraint") or v:IsA("ManualWeld")) and v.Part0 and v.Part1 and (not v.Part0:IsDescendantOf(c) or not v.Part1:IsDescendantOf(c)) then pcall(function() v:Destroy() end) end end; local oCF=hrp.CFrame; hrp.Velocity=Vector3.zero; pcall(function() c:PivotTo(oCF*CFrame.new(0,-_s1.ER.TD,0)) end); task.wait(_s1.ER.WT); pcall(function() c:PivotTo(oCF) end); hrp.Velocity=Vector3.zero; pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end) end; _s1.ER.HC=0; task.wait(1.5); _s1.ER.IT=false end
+local function _f2() if _s1.ER.IT then return end; _s1.ER.IT=true
+ pcall(function()
+  local c=_v8.Character; local hrp=c and c:FindFirstChild("HumanoidRootPart"); local hum=c and c:FindFirstChildOfClass("Humanoid")
+  if c and hrp and hum and hum.Health>0 then
+   for _,v in pairs(c:GetDescendants()) do if (v:IsA("Weld") or v:IsA("WeldConstraint") or v:IsA("ManualWeld")) and v.Part0 and v.Part1 and (not v.Part0:IsDescendantOf(c) or not v.Part1:IsDescendantOf(c)) then pcall(function() v:Destroy() end) end end
+   local oCF=hrp.CFrame; hrp.Velocity=Vector3.zero
+   pcall(function() c:PivotTo(oCF-Vector3.new(0,_s1.ER.TD,0)) end)
+   task.wait(_s1.ER.WT)
+   if hrp.Parent and hum.Health>0 then
+    pcall(function() c:PivotTo(oCF) end); hrp.Velocity=Vector3.zero
+    pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
+    local ev=_v5:FindFirstChild("Events"); ev=ev and ev:FindFirstChild("RagdollState")
+    if ev then pcall(ev.FireServer,ev,false) end end end end)
+ _s1.ER.HC=0; task.wait(1.5); _s1.ER.IT=false end
 task.spawn(function() while _b1 do task.wait(0.5); if _s1.ER.HC>0 and (tick()-_s1.ER.LHT)>=_s1.ER.RT then _s1.ER.HC=0 end end end)
 local function _f3(c) if _c6 then _c6:Disconnect() end; if _c7 then _c7:Disconnect() end; local h=c:WaitForChild("Humanoid",5); if not h then return end; local lH=h.Health; _c6=h.HealthChanged:Connect(function(v) if not _s1.ER.E or _s1.ER.IT then lH=v return end; if v<lH then local tk=tick(); if tk-_s1.ER.LHT>_s1.ER.Db then _s1.ER.HC=_s1.ER.HC+1; _s1.ER.LHT=tk; if _s1.ER.HC>=_s1.ER.HT then _f2() end end end; lH=v end); _c7=h.StateChanged:Connect(function(_,nS) if _s1.ER.E and (nS==Enum.HumanoidStateType.Ragdoll or nS==Enum.HumanoidStateType.FallingDown) then _f2() end end) end
 _c5=_v8.CharacterAdded:Connect(_f3); if _v8.Character then task.spawn(_f3,_v8.Character) end
@@ -459,16 +472,16 @@ _extra[#_extra+1]=_v1.PlayerRemoving:Connect(_dpSched)
 _tb2:Button({Title="Teleport to Selected",Desc="Viaja seguro en mapas gigantes",Color=Color3.fromRGB(37,122,247),Justify="Center",Callback=function() local tg=_v1:FindFirstChild(_dpSel or ""); if tg and tg.Character and tg.Character:FindFirstChild("HumanoidRootPart") and _v8.Character and _v8.Character:FindFirstChild("HumanoidRootPart") then local hrp=_v8.Character.HumanoidRootPart; hrp.Anchored=true; _v8.Character:PivotTo(tg.Character.HumanoidRootPart.CFrame*CFrame.new(0,3,3)); task.delay(0.6,function() if hrp then hrp.Anchored=false end end) end end})
 _tb2:Divider()
 _tb2:Button({Title="🌀 abrir portalius",Desc="con esto puedes ir a dónde quieras literalmente el poder de portales🌀",Color=Color3.fromRGB(255,215,0),Justify="Center",Callback=function() _ld(_L.por) end})
-_tb2:Button({Title="⚙️ abrir Fusion bangs",Desc="sirve para farmear o también una alternativa de bang para molestar 😹☝️",Color=Color3.fromRGB(0,128,255),Justify="Center",Callback = function()
+_tb2:Button({Title="⚙️ abrir Fusion bangs v8",Desc="sirve para farmear o también una alternativa de bang para molestar 😹☝️",Color=Color3.fromRGB(0,128,255),Justify="Center",Callback = function()
 _ld(_L.fus) end})
 _tb2:Divider()
-_tb2:Button({Title="🔙 Rejoin Server",Desc="Te saca y te vuelve a meter al mismo servidor",Color=Color3.fromRGB(192,39,52),Justify="Center",Callback=function() pcall(_mvSave, true); _v6:TeleportToPlaceInstance(game.PlaceId,game.JobId,_v8) end})
+_tb2:Button({Title="🔙Rejoin Server",Desc="Te saca y te vuelve a meter al mismo servidor",Color=Color3.fromRGB(192,39,52),Justify="Center",Callback=function() pcall(_mvSave, true); _v6:TeleportToPlaceInstance(game.PlaceId,game.JobId,_v8) end})
 local _tb4=_w1:Tab({Title="Ajustes",Icon="solar:settings-bold"})
 _tb4:Keybind({Title="UI Toggle Keybind",Desc="Tecla para ocultar o mostrar el menú principal",Value=_s1.UI.K,Callback=function(k) _s1.UI.K=k; _w1:SetToggleKey(Enum.KeyCode[k]) end})
 _tb4:Keybind({Title="Keybind DASH",Desc="Tecla para activar o desactivar el DASH (PC)",Value=_s1.KB.D,Callback=function(k) _setKey("D",k) end})
 _tb4:Keybind({Title="Keybind Reset",Desc="Tecla para reiniciar tu personaje (PC)",Value=_s1.KB.R,Callback=function(k) _setKey("R",k) end})
 _tb4:Toggle({Title="Mover Botón DASH",Desc="Permite mover el botón DASH de forma táctil",Value=_s1.MB.D,Callback=function(s) _s1.MB.D=s end})
-_tb4:Button({Title="💬 modificador de chat de roblozzz",Desc="sirve para cambiar y modificar el chat del roblozZz 😼☝️",Color=Color3.fromRGB(128,128,128),Justify="Center",Callback=function() _ld(_L.cht) end})
+_tb4:Button({Title="💬 modificador de chat de roblozzz",Desc="sirve para cambiar y modificar el chat del roblozzz 😼☝️",Color=Color3.fromRGB(128,128,128),Justify="Center",Callback=function() _ld(_L.cht) end})
 local _tb3=_w1:Tab({Title="Scripts",Icon="solar:code-bold"})
 _tb3:Button({Title="🗳️compuesto A-G-H v6",Desc="Es una hitbox mejorada talvez mejor ke eso😼☝️",Color=Color3.fromRGB(160,32,240),Callback=function() _ld(_L.agh) end})
 _tb3:Button({Title="👁️Activar Visuales (ESP)",Desc="Abre el menú separado de ESP y Chams",Color=Color3.fromRGB(255,100,0),Callback=function() _ld(_L.esp) end})
