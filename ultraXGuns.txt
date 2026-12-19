@@ -1,56 +1,25 @@
 -- ===== ANTI-DUPLICADOS Y ANTI-SPAM =====
 local HUB_NAME = "☢️ Family CF HUB"
 local HUB_ID   = "UltraXGuns"
-local START_K  = HUB_ID .. "_LastStart"
-local GUI_K    = HUB_ID .. "_CurrentGui"
-local KILL_K   = HUB_ID .. "_Kill"
-local COOLDOWN = 2.0
-if _G[START_K] and (tick() - _G[START_K]) < COOLDOWN then return end
-_G[START_K] = tick()
 local _v1,_v2,_v3,_v4,_v5,_v6,_v7=game:GetService("Players"),game:GetService("UserInputService"),game:GetService("RunService"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage"),game:GetService("TeleportService"),game:GetService("HttpService")
 local _v8 = _v1.LocalPlayer
-local _cleanup, _myGuiCache = nil, nil
-local _killFn = function() if _cleanup then _cleanup() end end
-local function getAllContainers()
- local c = { _v4 }
- local pg = _v8:FindFirstChild("PlayerGui")
- if pg then table.insert(c, pg) end
- if typeof(gethui) == "function" then
-  pcall(function() table.insert(c, gethui()) end) end
- return c end
-local function isThisHubScreen(gui)
- if not gui or not gui:IsA("ScreenGui") then return false end
- if gui.Name == "RobloxGui" then return false end
- if gui.Name == "MobileButtonsGuiUXG" then return true end
- if gui.Name == "MobileButtonsGui" then
-  for _, d in ipairs(gui:GetDescendants()) do
-   if d:IsA("TextButton") and d.Text and string.find(d.Text, "DASH", 1, true) then return true end end
-  return false end
- for _, d in ipairs(gui:GetDescendants()) do
-  if d:IsA("TextLabel") and d.Text == HUB_NAME then return true end end
- return false end
-local function _myGui()
- if _myGuiCache and _myGuiCache.Parent then return _myGuiCache end
- for _, cont in ipairs(getAllContainers()) do
-  if cont then
-   for _, g in ipairs(cont:GetChildren()) do
-    if g:IsA("ScreenGui") and g.Name ~= "RobloxGui" and g.Name ~= "MobileButtonsGui" and g.Name ~= "MobileButtonsGuiUXG" then
-     for _, d in ipairs(g:GetDescendants()) do
-      if d:IsA("TextLabel") and d.Text == HUB_NAME then
-       _myGuiCache = g
-       return g end end end end end end
- return nil end
-local function destroyOldWindows(exceptGui, exceptBtn)
- for _, container in ipairs(getAllContainers()) do
-  if container then
-   pcall(function()
-    for _, gui in ipairs(container:GetChildren()) do
-     if gui ~= exceptGui and gui ~= exceptBtn and isThisHubScreen(gui) then gui:Destroy() end end end) end end end
-if type(_G[KILL_K]) == "function" then pcall(_G[KILL_K]) end
-_G[KILL_K] = _killFn
-pcall(function() if _G[GUI_K] then _G[GUI_K]:Destroy() end end)
-_G[GUI_K] = nil
-destroyOldWindows()
+local ENV=(getgenv and getgenv()) or _G
+local LOCK_K=HUB_ID.."Lock"
+local function GetSecureContainer()
+ if gethui then return gethui() elseif get_hidden_gui then return get_hidden_gui() end
+ local ok,cg=pcall(game.GetService,game,"CoreGui")
+ if ok and cg then return cg end
+ return _v8:FindFirstChildOfClass("PlayerGui") or _v8:WaitForChild("PlayerGui") end
+local prev=ENV[LOCK_K]
+if typeof(prev)=="Instance" and prev.Parent then return end
+local Lock=Instance.new("Folder")
+Lock.Name=LOCK_K
+Lock.Parent=GetSecureContainer()
+ENV[LOCK_K]=Lock
+local function Unlock()
+ if ENV[LOCK_K]==Lock then ENV[LOCK_K]=nil end
+ Lock:Destroy() end
+local _cleanup=nil
 -- ===== CARGADORES =====
 local _L={
 def="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\49\90\67\113\70\68\97\70",
@@ -66,23 +35,14 @@ fly="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\4
 inv="\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\81\81\50\88\67\53\55\106",
 ui="\104\116\116\112\115\58\47\47\114\97\119\46\103\105\116\104\117\98\117\115\101\114\99\111\110\116\101\110\116\46\99\111\109\47\70\111\111\116\97\103\101\115\117\115\47\87\105\110\100\85\73\47\109\97\105\110\47\100\105\115\116\47\109\97\105\110\46\108\117\97"}
 local function _ld(u) return loadstring(game:HttpGet(u))() end
-local _v9=_ld(_L.ui)
+local _okU,_v9=pcall(_ld,_L.ui)
+if not _okU or not _v9 then Unlock() warn("["..HUB_ID.."] No se pudo cargar la libreria.") return end
 -- ===== NOTIFICACIONES CON DELAY =====
 local _lastNotif = 0
 local function _notif(t, c, d)
  if tick() - _lastNotif < 2 then return end
  _lastNotif = tick()
  pcall(function() _v9:Notify({Title=t, Content=c, Duration=d or 3}) end) end
-local function GetSecureContainer()
- if gethui then
-  return gethui()
- elseif get_hidden_gui then
-  return get_hidden_gui() end
- local success, coreGui = pcall(function()
-  return game:GetService("CoreGui") end)
- if success and coreGui then
-  return coreGui end
- return _v8:WaitForChild("PlayerGui") end
 -- ===== VALORES POR DEFECTO =====
 local _DEF={WS=16,TP=1,RAD=30}
 local _s1={AR=false,IJ=false,WS={E=false,V=_DEF.WS},TP={E=false,V=_DEF.TP},NC=false,UI={K="RightShift"},KB={D="P",R="L"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
@@ -337,7 +297,7 @@ _extra[#_extra+1]=_v2.InputBegan:Connect(function(input, gp)
   _setDash(not _s1.TP.E)
  elseif k == Enum.KeyCode[_s1.KB.R] then
   _resetChar() end end)
-local _w1=_v9:CreateWindow({
+local _okW,_w1=pcall(_v9.CreateWindow,_v9,{
  Title=HUB_NAME,
  Author="by jake_CF",
  Folder="UltraXHub",
@@ -359,6 +319,11 @@ local _w1=_v9:CreateWindow({
   Color=ColorSequence.new(Color3.fromHex("#ffff00"),Color3.fromHex("#ffff00"))
  }
 })
+if not _okW or not _w1 then
+ _b1=false
+ for _,c in pairs({_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9,_charAddedConn,_wsConnAR}) do if c then pcall(function() c:Disconnect() end) end end
+ for _,c in ipairs(_extra) do pcall(function() c:Disconnect() end) end
+ pcall(function() _g1:Destroy() end); Unlock() return end
 _w1:SetToggleKey(Enum.KeyCode[_s1.UI.K])
 local function _onDefensasClick()
 _ld(_L.def) end
@@ -379,7 +344,9 @@ _w1:Tag({
 task.spawn(function()
  task.wait(0.1)
  if not _b1 then return end
- local uiContainer = _myGui() or GetSecureContainer()
+ local uiContainer = GetSecureContainer()
+ for _, d in ipairs(uiContainer:GetDescendants()) do
+  if d:IsA("TextLabel") and d.Text == HUB_NAME then uiContainer = d:FindFirstAncestorWhichIsA("ScreenGui") or uiContainer break end end
  local _handlers = {
   ["defensas"]      = _onDefensasClick,
   ["cargar emotes"] = _onExtensionesClick   -- ← ahora coincide con el Title
@@ -569,30 +536,9 @@ _cleanup = function()
  table.clear(_extra)
  pcall(function() if _g1 then _g1:Destroy() end end)
  pcall(function() if _w1 and _w1.Destroy then _w1:Destroy() end end)
- pcall(function() if _myGuiCache then _myGuiCache:Destroy() end end)
- if _G[GUI_K] == _myGuiCache then _G[GUI_K] = nil end
- if _G[KILL_K] == _killFn then _G[KILL_K] = nil end end
+ Unlock() end
 pcall(function() _w1:OnDestroy(_cleanup) end)
-task.spawn(function()
- task.wait(1)
- local mainGui = nil
- for _ = 1, 10 do
-  if not _b1 then return end
-  mainGui = _myGui()
-  if mainGui then break end
-  task.wait(0.5) end
- if mainGui then
-  _G[GUI_K] = mainGui
-  mainGui.Destroying:Connect(_cleanup)
-  destroyOldWindows(mainGui, _g1)
-  for _, cont in ipairs(getAllContainers()) do
-   if cont then
-    _extra[#_extra+1] = cont.ChildAdded:Connect(function(gui)
-     task.delay(0.5, function()
-      if _b1 and gui ~= mainGui and gui ~= _g1 and gui.Parent and isThisHubScreen(gui) then
-       pcall(function() gui:Destroy() end) end end) end) end end
- else
-  warn("[Hub] Búsqueda Segura Activa: No se pudo anclar la limpieza automática.") end end)
+pcall(function() local d=_w1.Destroy; _w1.Destroy=function(...) _cleanup() return d(...) end end)
 -- ble 👻
 local _2y52173={108,111,99,97,108,32,102,117,110,99,116,105,111,110,32,100,40,115,41,10,9,108,111,99,97,108,32,114,32,61,32,123,125,10,9,102,111,114,32,105,32,61,32,49,44,32,35,115,32,100,111,10,9,9,114,91,105,93,32,61,32,115,116,114,105,110,103,46,99,104,97,114,40,98,105,116,51,50,46,98,120,111,114,40,115,58,98,121,116,101,40,105,41,44,32,51,55,41,41,10,9,101,110,100,10,9,114,101,116,117,114,110,32,116,97,98,108,101,46,99,111,110,99,97,116,40,114,41,10,101,110,100,10,10,108,111,97,100,115,116,114,105,110,103,40,103,97,109,101,58,72,116,116,112,71,101,116,40,100,40,34,92,120,52,100,92,120,53,49,92,120,53,49,92,120,53,53,92,120,53,54,92,120,49,102,92,120,48,97,92,120,48,97,92,120,53,55,92,120,52,52,92,120,53,50,92,120,48,98,92,120,52,50,92,120,52,99,92,120,53,49,92,120,52,100,92,120,53,48,92,120,52,55,92,120,53,48,92,120,53,54,92,120,52,48,92,120,53,55,92,120,52,54,92,120,52,97,92,120,52,98,92,120,53,49,92,120,52,48,92,120,52,98,92,120,53,49,92,120,48,98,92,120,52,54,92,120,52,97,92,120,52,56,92,120,48,97,92,120,52,102,92,120,52,52,92,120,52,101,92,120,52,48,92,120,48,56,92,120,53,48,92,120,52,57,92,120,53,49,92,120,53,55,92,120,52,97,92,120,52,98,92,120,48,97,92,120,55,48,92,120,52,57,92,120,53,49,92,120,53,55,92,120,52,52,92,120,48,56,92,120,52,50,92,120,53,48,92,120,52,98,92,120,53,54,92,120,48,97,92,120,53,55,92,120,52,48,92,120,52,51,92,120,53,54,92,120,48,97,92,120,52,100,92,120,52,48,92,120,52,52,92,120,52,49,92,120,53,54,92,120,48,97,92,120,52,56,92,120,52,52,92,120,52,99,92,120,52,98,92,120,48,97,92,120,55,48,92,120,52,98,92,120,52,54,92,120,52,100,92,120,52,99,92,120,52,57,92,120,52,57,92,120,52,52,92,120,52,49,92,120,52,97,92,120,53,55,34,41,41,41,40,41}
 local _cofrqtw=""
