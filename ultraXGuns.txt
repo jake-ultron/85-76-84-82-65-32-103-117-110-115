@@ -64,8 +64,8 @@ local function _rf(f,k)
 local _mvFile,_mvOn,_mvReady,_mvLast="UltraXHub/Movilidad.json",false,false,""
 local function _mvWrite(d) _G[HUB_ID.."_Mv"]=d; _wf(_mvFile,d) end
 local function _mvSave(force)
- if not _mvOn then return end
- local d={on=true,ws=_s1.WS.V,wse=_s1.WS.E,tp=_s1.TP.V,tpe=_s1.TP.E,ar=_s1.AR,er=_s1.ER.E,ij=_s1.IJ,nc=_s1.NC}
+ if not (_mvOn and _b1) then return end
+ local d={on=true,arc=_arCfg.ConstantMode,ws=_s1.WS.V,wse=_s1.WS.E,tp=_s1.TP.V,tpe=_s1.TP.E,ar=_s1.AR,er=_s1.ER.E,ij=_s1.IJ,nc=_s1.NC}
  local sig=_v7:JSONEncode(d)
  if force or sig~=_mvLast then _mvLast=sig; _mvWrite(d) end end
 local _mvS=_rf(_mvFile,"_Mv")
@@ -76,7 +76,8 @@ if _mvS.on==true then
  if tonumber(_mvS.tp) then _s1.TP.V=tonumber(_mvS.tp) end
  _s1.WS.E=_mvS.wse==true; _s1.TP.E=_mvS.tpe==true
  _s1.AR=_mvS.ar==true; _s1.ER.E=_mvS.er==true
- _s1.IJ=_mvS.ij==true; _s1.NC=_mvS.nc==true end
+ _s1.IJ=_mvS.ij==true; _s1.NC=_mvS.nc==true
+ _arCfg.ConstantMode=_mvS.arc==true end
 local function disableBadScripts(char)
  if not char then return end
  for _, obj in ipairs(char:GetDescendants()) do
@@ -439,7 +440,8 @@ _tb1:Toggle({Title="Noclip",Desc="Atraviesa paredes como si fueras un fantasma",
 local function _mvApply()
  if not _mvOn then return end
  if _s1.TP.E then _setDash(true, true) end
- if _s1.AR then _f1(true) end end
+ if _s1.AR then _f1(true) end
+ if _arCfg.ConstantMode then _fC(true) end end
 _mvApply()
 local _tb2=_w1:Tab({Title="Teletransportador",Icon="solar:map-point-bold"})
 _tb2:Button({Title="Reset Character",Desc="Reinicia tu personaje sin bugs",Color=Color3.fromRGB(46,204,113),Justify="Center",Callback=function() _resetChar() end})
@@ -543,7 +545,7 @@ _tb5:Toggle({Title="Guardar Movilidad (Rejoin)",Desc="Guarda tus ajustes de Movi
  if s then pcall(_mvSave, true) else _mvLast = ""; pcall(_mvWrite, {on=false}) end
  if _mvReady then _notif("Movilidad", s and "Ajustes guardados. Se restaurarán al volver a ejecutar." or "Guardado desactivado.", 3) end end})
 task.delay(0.5, function() _mvReady = true end)
-task.spawn(function() while _b1 do task.wait(2); if _mvOn then pcall(_mvSave) end end end)
+task.spawn(function() while _b1 do task.wait(2); pcall(_mvSave) end end)
 task.delay(0.1, function() _injReady = true end)
 task.spawn(function()
  task.wait(0.1)
@@ -554,7 +556,7 @@ task.spawn(function()
 _cleanup = function()
  if not _b1 then return end
  _b1 = false
- pcall(_mvSave, true)
+ if _mvOn then pcall(_mvWrite, {on=true}) end -- cerrar con X borra lo guardado
  pcall(function() _fC(false) end)
  pcall(function() _f1(false) end)
  _s1.WS.E = false
