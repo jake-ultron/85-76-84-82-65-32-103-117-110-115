@@ -44,7 +44,7 @@ local function _notif(t, c, d)
  _lastNotif = tick()
  pcall(function() _v9:Notify({Title=t, Content=c, Duration=d or 3}) end) end
 -- ===== VALORES POR DEFECTO =====
-local _DEF={WS=16,TP=1,RAD=30}
+local _DEF={WS=16,TP=1,RAD=30,RF=3}
 local _s1={AR=false,IJ=false,WS={E=false,V=_DEF.WS},TP={E=false,V=_DEF.TP},NC=false,UI={K="RightShift"},KB={D="P",R="L"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
 local _b1,_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9=true,nil,nil,nil,nil,nil,nil,nil,nil
 local _disabledScripts,_charAddedConn,_extra={},nil,{}
@@ -91,10 +91,46 @@ local function enableBadScripts()
   if obj and obj.Parent then
    pcall(function() obj.Disabled = false end) end end
  table.clear(_disabledScripts) end
+-- ===== REMOTO RAGDOLL (RF = veces por segundo) =====
+local _arLast,_cC,_cCA=0,nil,nil
+local function _ragEv()
+ local ev=_v5:FindFirstChild("Events")
+ return ev and ev:FindFirstChild("RagdollState") end
+local function _arFire(ev)
+ local now=os.clock()
+ if ev and now-_arLast>=1/_DEF.RF then _arLast=now; pcall(ev.FireServer,ev,false) end end
+local function _arRestore()
+ local h=_v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid")
+ if h then
+  h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true)
+  h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true) end
+ enableBadScripts() end
+-- ===== ANTI-RAGDOLL V1 (CONSTANTE, INDEPENDIENTE) =====
+local function _fC(st)
+ _arCfg.ConstantMode=st
+ if _cC then _cC:Disconnect(); _cC=nil end
+ if _cCA then _cCA:Disconnect(); _cCA=nil end
+ if st then
+  local ev=_ragEv()
+  local T=Enum.HumanoidStateType
+  _cC=_v3.Heartbeat:Connect(function()
+   local h=_v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid")
+   if not h then return end
+   if h:GetStateEnabled(T.Ragdoll) then h:SetStateEnabled(T.Ragdoll,false) end
+   if h:GetStateEnabled(T.FallingDown) then h:SetStateEnabled(T.FallingDown,false) end
+   local s=h:GetState()
+   if s==T.Physics or s==T.FallingDown or s==T.GettingUp then h:ChangeState(T.Running) end
+   if h.PlatformStand then h.PlatformStand=false end
+   _arFire(ev) end)
+  disableBadScripts(_v8.Character)
+  _cCA=_v8.CharacterAdded:Connect(function(char)
+   task.wait(1.5)
+   if _arCfg.ConstantMode then disableBadScripts(char) end end)
+ elseif not _s1.AR then _arRestore() end end
+-- ===== ANTI-RAGDOLL V2 (RING) =====
 local function _f1(st)
  _s1.AR = st
- local ev = _v5:FindFirstChild("Events")
- if ev then ev = ev:FindFirstChild("RagdollState") end
+ local ev = _ragEv()
  if st then
   if _c3 then _c3:Disconnect(); _c3 = nil end
   if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
@@ -106,7 +142,7 @@ local function _f1(st)
   }
   local ST_R, ST_F = Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.FallingDown
   local _aChar, _aH, _aHRP = nil, nil, nil
-  local _nearMelee, _nearPush, _scanT, lastFire, _blocked = false, false, 0, 0, false
+  local _nearMelee, _nearPush, _scanT, _blocked = false, false, 0, false
   local function isInsideRing(pos)
    local c, r = _arCfg.RingCenter, _arCfg.RingRadius
    local dx, dz = pos.X - c.X, pos.Z - c.Z
@@ -144,11 +180,7 @@ local function _f1(st)
    _blocked = true
    if badStates[h:GetState()] then h:ChangeState(Enum.HumanoidStateType.Running) end
    if h.PlatformStand then h.PlatformStand = false end
-   if ev then
-    local now = os.clock()
-    if now - lastFire >= 0.1 then
-     lastFire = now
-     pcall(ev.FireServer, ev, false) end end end
+   _arFire(ev) end
   local function nameProj(o)
    local nm = o.Name:lower()
    return nm:find("rocket", 1, true) or nm:find("rpg", 1, true) or nm:find("missile", 1, true) or nm:find("ball", 1, true) or nm:find("rock", 1, true) or nm:find("prop", 1, true) end
@@ -182,7 +214,7 @@ local function _f1(st)
     _blocked = false end
    local hrp, h = _aHRP, _aH
    if not hrp or not h then return end
-   if _arCfg.ConstantMode then protect(h) return end
+   if _arCfg.ConstantMode then _blocked = false return end
    local myPos = hrp.Position
    refreshScan(myPos)
    local allowNow = _nearMelee and isInsideRing(myPos) and not _nearPush
@@ -204,12 +236,7 @@ local function _f1(st)
   if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
   if _charAddedConn then _charAddedConn:Disconnect(); _charAddedConn = nil end
   _arProtectUntil = 0
-  if _v8.Character then
-   local h = _v8.Character:FindFirstChildOfClass("Humanoid")
-   if h then
-    h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
-    h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true) end end
-  enableBadScripts() end end
+  if not _arCfg.ConstantMode then _arRestore() end end end
 _c1=_v2.JumpRequest:Connect(function() if _s1.IJ and _v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid") then _v8.Character.Humanoid:ChangeState(3) end end)
 local _cc, _ch, _chrp = nil, nil, nil
 _c2=_v3.Heartbeat:Connect(function(dt)
@@ -404,7 +431,7 @@ _tb1:Toggle({Title="📍 Anclar Ring",Desc="Activa para usar tu posición actual
   _arCfg.RingCenter = Vector3.new(0, 5, 0)
   _notif("Anti-Ragdoll", "Ring desanclado (Centro restaurado).", 3) end end})
 _numIn("Radio del Ring","Distancia del centro a la que te proteges",_DEF.RAD,tostring(_arCfg.RingRadius),"Radio del Ring restaurado a ",function(v) _arCfg.RingRadius=v end,true)
-_tb1:Toggle({Title="Anti-Ragdoll Constante",Desc="Desactiva el Ring y protege siempre (Útil para otros juegos)",Value=_arCfg.ConstantMode,Callback=function(s) _arCfg.ConstantMode = s end})
+_tb1:Toggle({Title="Anti-Ragdoll Constante",Desc="Desactiva el Ring y protege siempre (Útil para otros juegos)",Value=_arCfg.ConstantMode,Callback=_fC})
 _tb1:Toggle({Title="Escape Ragdoll",Desc="Te libera automáticamente de del cooldonw o que te papen",Value=_s1.ER.E,Callback=function(s) _s1.ER.E=s end})
 _tb1:Toggle({Title="Infinite Jump",Desc="Te permite saltar en el aire sin límites",Value=_s1.IJ,Callback=function(s) _s1.IJ=s end})
 _tb1:Toggle({Title="Noclip",Desc="Atraviesa paredes como si fueras un fantasma",Value=_s1.NC,Callback=function(s) _s1.NC=s; if not s and _v8.Character then for _,v in pairs(_v8.Character:GetChildren()) do if v:IsA("BasePart") and v.Name~="HumanoidRootPart" then v.CanCollide=true end end end end})
@@ -431,11 +458,14 @@ local function _refDP()
  if not p then _dpSel = nil end
  pcall(function() _dp1:Select(p and (p.Name.."| "..p.DisplayName) or nil) end)
  task.wait(0.1); _dpBusy = false; _dpT = tick() end
-local _dpPend = false
+local _dpPend, _dpDirty = false, false
 local function _dpSched()
+ if _w1.Closed then _dpDirty = true return end
  if _dpPend then return end
  _dpPend = true
- task.delay(0.3, function() _dpPend = false; _refDP() end) end
+ task.delay(1, function() _dpPend = false; if _w1.Closed then _dpDirty = true return end; _refDP() end) end
+pcall(function() _w1:OnOpen(function()
+ if _dpDirty then _dpDirty = false; task.delay(0.1, _refDP) end end) end)
 _extra[#_extra+1]=_v1.PlayerAdded:Connect(_dpSched)
 _extra[#_extra+1]=_v1.PlayerRemoving:Connect(_dpSched)
 _tb2:Button({Title="Teleport to Selected",Desc="Viaja seguro en mapas gigantes",Color=Color3.fromRGB(37,122,247),Justify="Center",Callback=function() local tg=_v1:FindFirstChild(_dpSel or ""); if tg and tg.Character and tg.Character:FindFirstChild("HumanoidRootPart") and _v8.Character and _v8.Character:FindFirstChild("HumanoidRootPart") then local hrp=_v8.Character.HumanoidRootPart; hrp.Anchored=true; _v8.Character:PivotTo(tg.Character.HumanoidRootPart.CFrame*CFrame.new(0,3,3)); task.delay(0.6,function() if hrp then hrp.Anchored=false end end) end end})
@@ -525,6 +555,7 @@ _cleanup = function()
  if not _b1 then return end
  _b1 = false
  pcall(_mvSave, true)
+ pcall(function() _fC(false) end)
  pcall(function() _f1(false) end)
  _s1.WS.E = false
  if _v8.Character then
