@@ -408,9 +408,9 @@ task.spawn(function()
   warn("[HsHub] No se pudieron enlazar todos los tags como botones. Verifica que existan en el UI.") end end)
 -- ===== PESTAÑA MOVILIDAD =====
 local _tb1=_w1:Tab({Title="Movilidad",Icon="solar:running-bold"})
-local function _numIn(title,desc,def,val,nm,set,pos)
+local function _numIn(title,desc,def,val,nm,set,pos,box)
  local init=false
- _tb1:Input({Title=title,Desc=desc,Placeholder="En defecto "..def,Value=val,Callback=function(t)
+ (box or _tb1):Input({Title=title,Desc=desc,Placeholder="En defecto "..def,Value=val,Callback=function(t)
   local v=tonumber(t)
   if v and (not pos or v>0) then set(v)
   else set(def); if init then _notif("Ajuste automático",nm..def.." por defecto.",3) end end
@@ -420,7 +420,8 @@ _tb1:Toggle({Title="Loop Speed",Desc="Mantiene la velocidad constante",Value=_s1
 _numIn("TP Walk","Distancia de teletransporte por paso",_DEF.TP,(_mvOn and _s1.TP.V~=_DEF.TP) and tostring(_s1.TP.V) or nil,"TP Walk restaurado a ",function(v) _s1.TP.V=v end)
 _tgDash=_tb1:Toggle({Title="Loop TP Walk",Desc="Avanza ignorando colisiones (Dash)",Value=_s1.TP.E,Callback=function(s) _setDash(s,true) end})
 _tb1:Toggle({Title="Anti-Ragdoll",Desc="Evita que tu personaje se caiga o tropiece (No hay daño de caída)",Value=_s1.AR,Callback=_f1})
-_tb1:Toggle({Title="📍 Anclar Ring",Desc="Activa para usar tu posición actual como centro del ring",Value=_arCfg.Anchored,Callback=function(s)
+local _secAR=_tb1:Section({Title="Anti-Ragdoll Extra",Box=true,Opened=false})
+_secAR:Toggle({Title="📍 Anclar Ring",Desc="Activa para usar tu posición actual como centro del ring",Value=_arCfg.Anchored,Callback=function(s)
  _arCfg.Anchored = s
  if s then
   if _v8.Character then
@@ -431,8 +432,8 @@ _tb1:Toggle({Title="📍 Anclar Ring",Desc="Activa para usar tu posición actual
  else
   _arCfg.RingCenter = Vector3.new(0, 5, 0)
   _notif("Anti-Ragdoll", "Ring desanclado (Centro restaurado).", 3) end end})
-_numIn("Radio del Ring","Distancia del centro a la que te proteges",_DEF.RAD,tostring(_arCfg.RingRadius),"Radio del Ring restaurado a ",function(v) _arCfg.RingRadius=v end,true)
-_tb1:Toggle({Title="Anti-Ragdoll Constante",Desc="Desactiva el Ring y protege siempre (Útil para otros juegos)",Value=_arCfg.ConstantMode,Callback=_fC})
+_numIn("Radio del Ring","Distancia del centro a la que te proteges",_DEF.RAD,tostring(_arCfg.RingRadius),"Radio del Ring restaurado a ",function(v) _arCfg.RingRadius=v end,true,_secAR)
+_secAR:Toggle({Title="Anti-Ragdoll Constante",Desc="Desactiva el Ring y protege siempre (Útil para otros juegos)",Value=_arCfg.ConstantMode,Callback=_fC})
 _tb1:Toggle({Title="Escape Ragdoll",Desc="Te libera automáticamente de del cooldonw o que te papen",Value=_s1.ER.E,Callback=function(s) _s1.ER.E=s end})
 _tb1:Toggle({Title="Infinite Jump",Desc="Te permite saltar en el aire sin límites",Value=_s1.IJ,Callback=function(s) _s1.IJ=s end})
 _tb1:Toggle({Title="Noclip",Desc="Atraviesa paredes como si fueras un fantasma",Value=_s1.NC,Callback=function(s) _s1.NC=s; if not s and _v8.Character then for _,v in pairs(_v8.Character:GetChildren()) do if v:IsA("BasePart") and v.Name~="HumanoidRootPart" then v.CanCollide=true end end end end})
