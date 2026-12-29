@@ -44,7 +44,7 @@ local function _notif(t, c, d)
  _lastNotif = tick()
  pcall(function() _v9:Notify({Title=t, Content=c, Duration=d or 3}) end) end
 -- ===== VALORES POR DEFECTO =====
-local _DEF={WS=16,TP=1,RAD=30,RF=3}
+local _DEF={WS=16,TP=1,RAD=30,RF=1}
 local _s1={AR=false,IJ=false,WS={E=false,V=_DEF.WS},TP={E=false,V=_DEF.TP},NC=false,UI={K="RightShift"},KB={D="P",R="L"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
 local _b1,_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9=true,nil,nil,nil,nil,nil,nil,nil,nil
 local _disabledScripts,_charAddedConn,_extra={},nil,{}
