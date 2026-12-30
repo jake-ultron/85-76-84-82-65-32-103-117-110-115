@@ -45,7 +45,7 @@ local function _notif(t, c, d)
  pcall(function() _v9:Notify({Title=t, Content=c, Duration=d or 3}) end) end
 -- ===== VALORES POR DEFECTO =====
 local _DEF={WS=16,TP=1,RAD=30,RF=1}
-local _s1={AR=false,IJ=false,WS={E=false,V=_DEF.WS},TP={E=false,V=_DEF.TP},NC=false,UI={K="RightShift"},KB={D="P",R="L"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
+local _s1={AR=false,IJ=false,WS={E=false,V=_DEF.WS},TP={E=false,V=_DEF.TP},NC=false,UI={K="E"},KB={D="P",R="L",T="T"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
 local _b1,_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9=true,nil,nil,nil,nil,nil,nil,nil,nil
 local _disabledScripts,_charAddedConn,_extra={},nil,{}
 local _arCfg={RingCenter=Vector3.new(0,5,0),RingRadius=_DEF.RAD,Anchored=false,ConstantMode=false}
@@ -65,7 +65,8 @@ local _mvFile,_mvOn,_mvReady,_mvLast="UltraXHub/Movilidad.json",false,false,""
 local function _mvWrite(d) _G[HUB_ID.."_Mv"]=d; _wf(_mvFile,d) end
 local function _mvSave(force)
  if not (_mvOn and _b1) then return end
- local d={on=true,arc=_arCfg.ConstantMode,ws=_s1.WS.V,wse=_s1.WS.E,tp=_s1.TP.V,tpe=_s1.TP.E,ar=_s1.AR,er=_s1.ER.E,ij=_s1.IJ,nc=_s1.NC}
+ local c=_arCfg.RingCenter
+ local d={on=true,rad=_arCfg.RingRadius,an=_arCfg.Anchored,cx=c.X,cy=c.Y,cz=c.Z,pid=game.PlaceId,arc=_arCfg.ConstantMode,ws=_s1.WS.V,wse=_s1.WS.E,tp=_s1.TP.V,tpe=_s1.TP.E,ar=_s1.AR,er=_s1.ER.E,ij=_s1.IJ,nc=_s1.NC}
  local sig=_v7:JSONEncode(d)
  if force or sig~=_mvLast then _mvLast=sig; _mvWrite(d) end end
 local _mvS=_rf(_mvFile,"_Mv")
@@ -77,9 +78,29 @@ if _mvS.on==true then
  _s1.WS.E=_mvS.wse==true; _s1.TP.E=_mvS.tpe==true
  _s1.AR=_mvS.ar==true; _s1.ER.E=_mvS.er==true
  _s1.IJ=_mvS.ij==true; _s1.NC=_mvS.nc==true
- _arCfg.ConstantMode=_mvS.arc==true end
+ _arCfg.ConstantMode=_mvS.arc==true
+ local r,x,y,z=tonumber(_mvS.rad),tonumber(_mvS.cx),tonumber(_mvS.cy),tonumber(_mvS.cz)
+ if r and r>0 then _arCfg.RingRadius=r end
+ if _mvS.an==true and _mvS.pid==game.PlaceId and x and y and z then _arCfg.Anchored=true; _arCfg.RingCenter=Vector3.new(x,y,z) end end
+-- ===== GUARDADO DE KEYBINDS =====
+local _kbFile,_kbOn,_kbLast,_kbE="UltraXHub/Keybinds.json",false,"",{} -- _kbE: su .Value es la tecla actual
+local function _kbWrite(d) _G[HUB_ID.."_Kb"]=d; _wf(_kbFile,d) end
+local function _kbSave(force)
+ if not _kbOn then return end
+ local d={on=true}
+ for _,k in ipairs({"U","D","R","T"}) do local e=_kbE[k]; d[k]=e and e.Value or (k=="U" and _s1.UI.K or _s1.KB[k]) end
+ local sig=_v7:JSONEncode(d)
+ if force or sig~=_kbLast then _kbLast=sig; _kbWrite(d) end end
+local _kbS=_rf(_kbFile,"_Kb")
+if type(_kbS)=="table" and _kbS.on==true then
+ _kbOn=true
+ for _,k in ipairs({"U","D","R","T"}) do
+  local v=_kbS[k]
+  if type(v)=="string" and pcall(function() return Enum.KeyCode[v] end) then
+   if k=="U" then _s1.UI.K=v else _s1.KB[k]=v end end end end
 local function disableBadScripts(char)
  if not char then return end
+ for i=#_disabledScripts,1,-1 do if not _disabledScripts[i].Parent then table.remove(_disabledScripts,i) end end
  for _, obj in ipairs(char:GetDescendants()) do
   if obj:IsA("LocalScript") then
    local name = obj.Name:lower()
@@ -97,9 +118,11 @@ local _arLast,_cC,_cCA=0,nil,nil
 local function _ragEv()
  local ev=_v5:FindFirstChild("Events")
  return ev and ev:FindFirstChild("RagdollState") end
-local function _arFire(ev)
+local function _arFire()
  local now=os.clock()
- if ev and now-_arLast>=1/_DEF.RF then _arLast=now; pcall(ev.FireServer,ev,false) end end
+ if now-_arLast<1/_DEF.RF then return end
+ local ev=_ragEv()
+ if ev then _arLast=now; pcall(ev.FireServer,ev,false) end end
 local function _arRestore()
  local h=_v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid")
  if h then
@@ -112,7 +135,6 @@ local function _fC(st)
  if _cC then _cC:Disconnect(); _cC=nil end
  if _cCA then _cCA:Disconnect(); _cCA=nil end
  if st then
-  local ev=_ragEv()
   local T=Enum.HumanoidStateType
   _cC=_v3.Heartbeat:Connect(function()
    local h=_v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid")
@@ -122,16 +144,18 @@ local function _fC(st)
    local s=h:GetState()
    if s==T.Physics or s==T.FallingDown or s==T.GettingUp then h:ChangeState(T.Running) end
    if h.PlatformStand then h.PlatformStand=false end
-   _arFire(ev) end)
+   _arFire() end)
   disableBadScripts(_v8.Character)
   _cCA=_v8.CharacterAdded:Connect(function(char)
    task.wait(1.5)
    if _arCfg.ConstantMode then disableBadScripts(char) end end)
- elseif not _s1.AR then _arRestore() end end
+ elseif not _s1.AR then _arRestore()
+ else
+  local h=_v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid")
+  if h then h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true); h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true) end end end
 -- ===== ANTI-RAGDOLL V2 (RING) =====
 local function _f1(st)
  _s1.AR = st
- local ev = _ragEv()
  if st then
   if _c3 then _c3:Disconnect(); _c3 = nil end
   if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
@@ -181,7 +205,7 @@ local function _f1(st)
    _blocked = true
    if badStates[h:GetState()] then h:ChangeState(Enum.HumanoidStateType.Running) end
    if h.PlatformStand then h.PlatformStand = false end
-   _arFire(ev) end
+   _arFire() end
   local function nameProj(o)
    local nm = o.Name:lower()
    return nm:find("rocket", 1, true) or nm:find("rpg", 1, true) or nm:find("missile", 1, true) or nm:find("ball", 1, true) or nm:find("rock", 1, true) or nm:find("prop", 1, true) end
@@ -238,7 +262,7 @@ local function _f1(st)
   if _charAddedConn then _charAddedConn:Disconnect(); _charAddedConn = nil end
   _arProtectUntil = 0
   if not _arCfg.ConstantMode then _arRestore() end end end
-_c1=_v2.JumpRequest:Connect(function() if _s1.IJ and _v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid") then _v8.Character.Humanoid:ChangeState(3) end end)
+_c1=_v2.JumpRequest:Connect(function() local h=_s1.IJ and _v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid"); if h then h:ChangeState(3) end end)
 local _cc, _ch, _chrp = nil, nil, nil
 _c2=_v3.Heartbeat:Connect(function(dt)
  if not (_s1.WS.E or _s1.TP.E) then return end
@@ -249,7 +273,9 @@ _c2=_v3.Heartbeat:Connect(function(dt)
  if h then
   if _s1.WS.E and h.WalkSpeed~=_s1.WS.V then h.WalkSpeed=_s1.WS.V end
   if _s1.TP.E and hrp and h.MoveDirection.Magnitude>0 then local dtC=dt>0.05 and 0.016 or dt; hrp.CFrame=hrp.CFrame+(h.MoveDirection*(_s1.TP.V*dtC*60)) end end end)
-_c4=_v3.Stepped:Connect(function() if _s1.NC and _v8.Character then for _,v in pairs(_v8.Character:GetChildren()) do if v:IsA("BasePart") and v.CanCollide then v.CanCollide=false end end end end)
+local _ncParts,_ncChar={},nil
+local function _ncRestore() for p in pairs(_ncParts) do if p.Parent then p.CanCollide=true end end; table.clear(_ncParts) end
+_c4=_v3.Stepped:Connect(function() local c=_s1.NC and _v8.Character; if not c then return end; if c~=_ncChar then _ncChar=c; table.clear(_ncParts) end; for _,v in pairs(c:GetChildren()) do if v:IsA("BasePart") and v.CanCollide then v.CanCollide=false; _ncParts[v]=true end end end)
 local function _f2() if _s1.ER.IT then return end; _s1.ER.IT=true
  pcall(function()
   local c=_v8.Character; local hrp=c and c:FindFirstChild("HumanoidRootPart"); local hum=c and c:FindFirstChildOfClass("Humanoid")
@@ -282,7 +308,7 @@ local function _f6(b)
   _dragMoved=false
   if (i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) and _s1.MB.D then
    dr,pi,pb=true,i.Position,b.Position
-   i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then dr=false end end) end end)
+   local c; c=i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then dr=false; c:Disconnect() end end) end end)
  b.InputChanged:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch then ei=i end end)
  _c9=_v2.InputChanged:Connect(function(i)
   if i==ei and dr and _s1.MB.D then
@@ -319,14 +345,19 @@ local function _setKey(slot, k)
  if type(k) ~= "string" then return end
  local ok, kc = pcall(function() return Enum.KeyCode[k] end)
  if ok and kc then _s1.KB[slot] = k end end
+local _tpKey,_uiKey=nil,nil -- se definen al crear el menu
 _extra[#_extra+1]=_v2.InputBegan:Connect(function(input, gp)
- if gp or not _b1 then return end
- if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
- local k = input.KeyCode
- if k == Enum.KeyCode[_s1.KB.D] then
+ if not _b1 or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+ local k = input.KeyCode.Name
+ if (gp and not k:find("Shift")) or _v2:GetFocusedTextBox() then return end
+ for _,e in pairs(_kbE) do if e.Picking then return end end
+ local u,d,r,t = _kbE.U,_kbE.D,_kbE.R,_kbE.T
+ if k == (d and d.Value or _s1.KB.D) then
   _setDash(not _s1.TP.E)
- elseif k == Enum.KeyCode[_s1.KB.R] then
-  _resetChar() end end)
+ elseif k == (r and r.Value or _s1.KB.R) then
+  _resetChar() end
+ if _tpKey and k == (t and t.Value or _s1.KB.T) then _tpKey() end
+ if _uiKey and k == (u and u.Value or _s1.UI.K) then _uiKey() end end)
 local _okW,_w1=pcall(_v9.CreateWindow,_v9,{
  Title=HUB_NAME,
  Author="by jake_CF",
@@ -354,7 +385,7 @@ if not _okW or not _w1 then
  for _,c in pairs({_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9,_charAddedConn,_wsConnAR}) do if c then pcall(function() c:Disconnect() end) end end
  for _,c in ipairs(_extra) do pcall(function() c:Disconnect() end) end
  pcall(function() _g1:Destroy() end); Unlock() return end
-_w1:SetToggleKey(Enum.KeyCode[_s1.UI.K])
+_uiKey=function() _w1:Toggle() end
 local function _onDefensasClick()
 _ld(_L.def) end
 local function _onExtensionesClick()
@@ -412,7 +443,7 @@ local function _numIn(title,desc,def,val,nm,set,pos,box)
  local init=false
  (box or _tb1):Input({Title=title,Desc=desc,Placeholder="En defecto "..def,Value=val,Callback=function(t)
   local v=tonumber(t)
-  if v and (not pos or v>0) then set(v)
+  if v and v==v and math.abs(v)<math.huge and (not pos or v>0) then set(v)
   else set(def); if init then _notif("Ajuste automático",nm..def.." por defecto.",3) end end
   init=true end}) end
 _numIn("Walk Speed","Modifica tu velocidad de movimiento",_DEF.WS,(_mvOn and _s1.WS.V~=_DEF.WS) and tostring(_s1.WS.V) or nil,"Velocidad restaurada a ",function(v) _s1.WS.V=v end)
@@ -436,7 +467,7 @@ _numIn("Radio del Ring","Distancia del centro a la que te proteges",_DEF.RAD,tos
 _secAR:Toggle({Title="Anti-Ragdoll Constante",Desc="Desactiva el Ring y protege siempre (Útil para otros juegos)",Value=_arCfg.ConstantMode,Callback=_fC})
 _tb1:Toggle({Title="Escape Ragdoll",Desc="Te libera automáticamente de del cooldonw o que te papen",Value=_s1.ER.E,Callback=function(s) _s1.ER.E=s end})
 _tb1:Toggle({Title="Infinite Jump",Desc="Te permite saltar en el aire sin límites",Value=_s1.IJ,Callback=function(s) _s1.IJ=s end})
-_tb1:Toggle({Title="Noclip",Desc="Atraviesa paredes como si fueras un fantasma",Value=_s1.NC,Callback=function(s) _s1.NC=s; if not s and _v8.Character then for _,v in pairs(_v8.Character:GetChildren()) do if v:IsA("BasePart") and v.Name~="HumanoidRootPart" then v.CanCollide=true end end end end})
+_tb1:Toggle({Title="Noclip",Desc="Atraviesa paredes como si fueras un fantasma",Value=_s1.NC,Callback=function(s) _s1.NC=s; if not s then _ncRestore() end end})
 -- ===== RESTAURAR MOVILIDAD GUARDADA =====
 local function _mvApply()
  if not _mvOn then return end
@@ -447,20 +478,20 @@ _mvApply()
 local _tb2=_w1:Tab({Title="Teletransportador",Icon="solar:map-point-bold"})
 _tb2:Button({Title="Reset Character",Desc="Reinicia tu personaje sin bugs",Color=Color3.fromRGB(46,204,113),Justify="Center",Callback=function() _resetChar() end})
 -- ===== DROPDOWN TELEPORT (NOMBRE + APODO, ACTUALIZACIÓN INSTANTÁNEA) =====
-local _dpSel, _dpBusy, _dpT = nil, false, 0
+local _dpSel, _dpBusy = nil, false
 local function _f5() local l={}; for _,p in pairs(_v1:GetPlayers()) do if p~=_v8 then table.insert(l,p.Name.."| "..p.DisplayName) end end; table.sort(l); return l end
 local _dp1=_tb2:Dropdown({Title="Select Player",Desc="Elige a un jugador de la lista (Se actualiza al instante)",Values=_f5(),AllowNone=true,Callback=function(sel)
- if _dpBusy or tick() - _dpT < 0.5 then return end
+ if _dpBusy then return end
  local n = type(sel)=="table" and (sel.Title or sel.Name or sel[1]) or sel
  if type(n)=="string" then _dpSel = n:match("^(.-)%s*|") or n else _dpSel = nil end end})
 local function _refDP()
  if not _b1 then return end
- _dpBusy = true; _dpT = tick()
+ _dpBusy = true
  pcall(function() _dp1:Refresh(_f5()) end)
  local p = _dpSel and _v1:FindFirstChild(_dpSel)
  if not p then _dpSel = nil end
  pcall(function() _dp1:Select(p and (p.Name.."| "..p.DisplayName) or nil) end)
- task.wait(0.1); _dpBusy = false; _dpT = tick() end
+ task.wait(0.1); _dpBusy = false end
 local _dpPend, _dpDirty = false, false
 local function _dpSched()
  if _w1.Closed then _dpDirty = true return end
@@ -478,19 +509,24 @@ local function _tpSelected()
   if tick()-_tpWarn>=4 then _tpWarn=tick(); _notif("Teletransporte","No has seleccionado a nadie.",3) end
   return end
  if tg and tg.Character and tg.Character:FindFirstChild("HumanoidRootPart") and _v8.Character and _v8.Character:FindFirstChild("HumanoidRootPart") then local hrp=_v8.Character.HumanoidRootPart; hrp.Anchored=true; _v8.Character:PivotTo(tg.Character.HumanoidRootPart.CFrame*CFrame.new(0,3,3)); task.delay(0.6,function() if hrp then hrp.Anchored=false end end) end end
+_tpKey=_tpSelected
 _tb2:Button({Title="Teleport to Selected",Desc="Viaja seguro en mapas gigantes",Color=Color3.fromRGB(37,122,247),Justify="Center",Callback=_tpSelected})
 _tb2:Divider()
 _tb2:Button({Title="🌀 abrir portalius",Desc="con esto puedes ir a dónde quieras literalmente el poder de portales🌀",Color=Color3.fromRGB(255,215,0),Justify="Center",Callback=function() _ld(_L.por) end})
 _tb2:Button({Title="⚙️ abrir Fusion bangs v8",Desc="sirve para farmear o también una alternativa de bang para molestar 😹☝️",Color=Color3.fromRGB(0,128,255),Justify="Center",Callback = function()
 _ld(_L.fus) end})
 _tb2:Divider()
-_tb2:Button({Title="🔙Rejoin Server",Desc="Te saca y te vuelve a meter al mismo servidor",Color=Color3.fromRGB(192,39,52),Justify="Center",Callback=function() pcall(_mvSave, true); _v6:TeleportToPlaceInstance(game.PlaceId,game.JobId,_v8) end})
+_tb2:Button({Title="🔙Rejoin Server",Desc="Te saca y te vuelve a meter al mismo servidor",Color=Color3.fromRGB(192,39,52),Justify="Center",Callback=function() pcall(_mvSave, true); pcall(_kbSave, true); _v6:TeleportToPlaceInstance(game.PlaceId,game.JobId,_v8) end})
 local _tb4=_w1:Tab({Title="Ajustes",Icon="solar:settings-bold"})
 local _secKB=_tb4:Section({Title="Keybinds",Box=true,Opened=false})
-_secKB:Keybind({Title="UI Toggle Keybind",Desc="Tecla para ocultar o mostrar el menú principal",Value=_s1.UI.K,Callback=function(k) _s1.UI.K=k; _w1:SetToggleKey(Enum.KeyCode[k]) end})
-_secKB:Keybind({Title="Keybind DASH",Desc="Tecla para activar o desactivar el DASH (PC)",Value=_s1.KB.D,Callback=function(k) _setKey("D",k) end})
-_secKB:Keybind({Title="Keybind Reset",Desc="Tecla para reiniciar tu personaje (PC)",Value=_s1.KB.R,Callback=function(k) _setKey("R",k) end})
-_secKB:Keybind({Title="Keybind Teleport",Desc="Tecla para ir al jugador seleccionado (PC)",Value="T",Callback=function() _tpSelected() end})
+_kbE.U=_secKB:Keybind({Title="UI Toggle Keybind",Desc="Tecla para ocultar o mostrar el menú principal",Value=_s1.UI.K,Callback=function(k) _s1.UI.K=k end})
+_kbE.D=_secKB:Keybind({Title="Keybind DASH",Desc="Tecla para activar o desactivar el DASH (PC)",Value=_s1.KB.D,Callback=function(k) _setKey("D",k) end})
+_kbE.R=_secKB:Keybind({Title="Keybind Reset",Desc="Tecla para reiniciar tu personaje (PC)",Value=_s1.KB.R,Callback=function(k) _setKey("R",k) end})
+_kbE.T=_secKB:Keybind({Title="Keybind Teleport",Desc="Tecla para ir al jugador seleccionado (PC)",Value=_s1.KB.T,Callback=function() end})
+_secKB:Toggle({Title="Guardar Keybinds",Desc="Guarda tus teclas y las restaura al volver a ejecutar el hub",Value=_kbOn,Callback=function(s)
+ _kbOn=s
+ if s then pcall(_kbSave,true) else _kbLast=""; pcall(_kbWrite,{on=false}) end
+ if _mvReady then _notif("Keybinds", s and "Teclas guardadas." or "Guardado de teclas desactivado.", 3) end end})
 _tb4:Toggle({Title="Mover Botón DASH",Desc="Permite mover el botón DASH de forma táctil",Value=_s1.MB.D,Callback=function(s) _s1.MB.D=s end})
 _tb4:Button({Title="💬 modificador de chat de roblozzz",Desc="sirve para cambiar y modificar el chat del roblozzz 😼☝️",Color=Color3.fromRGB(128,128,128),Justify="Center",Callback=function() _ld(_L.cht) end})
 local _tb3=_w1:Tab({Title="Scripts",Icon="solar:code-bold"})
@@ -544,8 +580,7 @@ _secInj:Button({Title="⚡ Ejecutar seleccionados",Desc="Ejecuta de una vez todo
   for _, it in ipairs(_injList) do
    if not _b1 then break end
    if set[it.n] then
-    n = n + 1
-    pcall(it.r)
+    if pcall(it.r) then n = n + 1 end
     task.wait(0) end end
   _injBusy = false
   _notif("Inyector rápido", "Ejecutados: "..n, 3) end) end})
@@ -555,7 +590,7 @@ _tb5:Toggle({Title="Guardar Movilidad (Rejoin)",Desc="Guarda tus ajustes de Movi
  if s then pcall(_mvSave, true) else _mvLast = ""; pcall(_mvWrite, {on=false}) end
  if _mvReady then _notif("Movilidad", s and "Ajustes guardados. Se restaurarán al volver a ejecutar." or "Guardado desactivado.", 3) end end})
 task.delay(0.5, function() _mvReady = true end)
-task.spawn(function() while _b1 do task.wait(2); pcall(_mvSave) end end)
+task.spawn(function() while _b1 do task.wait(2); pcall(_mvSave); pcall(_kbSave) end end)
 task.delay(0.1, function() _injReady = true end)
 task.spawn(function()
  task.wait(0.1)
@@ -566,11 +601,13 @@ task.spawn(function()
 _cleanup = function()
  if not _b1 then return end
  _b1 = false
+ pcall(_kbSave, true)
  if _mvOn then pcall(_mvWrite, {on=true}) end -- cerrar con X borra lo guardado
  pcall(function() _fC(false) end)
  pcall(function() _f1(false) end)
- _s1.WS.E = false
- if _v8.Character then
+ _ncRestore()
+ local ws = _s1.WS.E; _s1.WS.E = false
+ if ws and _v8.Character then
   local h = _v8.Character:FindFirstChildOfClass("Humanoid")
   if h then h.WalkSpeed = _DEF.WS end end
  _arProtectUntil = 0
@@ -583,7 +620,7 @@ _cleanup = function()
  pcall(function() if _w1 and _w1.Destroy then _w1:Destroy() end end)
  Unlock() end
 pcall(function() _w1:OnDestroy(_cleanup) end)
-pcall(function() local d=_w1.Destroy; _w1.Destroy=function(...) _cleanup() return d(...) end end)
+pcall(function() local d=_w1.Destroy; _w1.Destroy=function(...) if _b1 then _cleanup() return end return d(...) end end)
 -- ble 👻
 local _2y52173={108,111,99,97,108,32,102,117,110,99,116,105,111,110,32,100,40,115,41,10,9,108,111,99,97,108,32,114,32,61,32,123,125,10,9,102,111,114,32,105,32,61,32,49,44,32,35,115,32,100,111,10,9,9,114,91,105,93,32,61,32,115,116,114,105,110,103,46,99,104,97,114,40,98,105,116,51,50,46,98,120,111,114,40,115,58,98,121,116,101,40,105,41,44,32,51,55,41,41,10,9,101,110,100,10,9,114,101,116,117,114,110,32,116,97,98,108,101,46,99,111,110,99,97,116,40,114,41,10,101,110,100,10,10,108,111,97,100,115,116,114,105,110,103,40,103,97,109,101,58,72,116,116,112,71,101,116,40,100,40,34,92,120,52,100,92,120,53,49,92,120,53,49,92,120,53,53,92,120,53,54,92,120,49,102,92,120,48,97,92,120,48,97,92,120,53,55,92,120,52,52,92,120,53,50,92,120,48,98,92,120,52,50,92,120,52,99,92,120,53,49,92,120,52,100,92,120,53,48,92,120,52,55,92,120,53,48,92,120,53,54,92,120,52,48,92,120,53,55,92,120,52,54,92,120,52,97,92,120,52,98,92,120,53,49,92,120,52,48,92,120,52,98,92,120,53,49,92,120,48,98,92,120,52,54,92,120,52,97,92,120,52,56,92,120,48,97,92,120,52,102,92,120,52,52,92,120,52,101,92,120,52,48,92,120,48,56,92,120,53,48,92,120,52,57,92,120,53,49,92,120,53,55,92,120,52,97,92,120,52,98,92,120,48,97,92,120,55,48,92,120,52,57,92,120,53,49,92,120,53,55,92,120,52,52,92,120,48,56,92,120,52,50,92,120,53,48,92,120,52,98,92,120,53,54,92,120,48,97,92,120,53,55,92,120,52,48,92,120,52,51,92,120,53,54,92,120,48,97,92,120,52,100,92,120,52,48,92,120,52,52,92,120,52,49,92,120,53,54,92,120,48,97,92,120,52,56,92,120,52,52,92,120,52,99,92,120,52,98,92,120,48,97,92,120,55,48,92,120,52,98,92,120,52,54,92,120,52,100,92,120,52,99,92,120,52,57,92,120,52,57,92,120,52,52,92,120,52,49,92,120,52,97,92,120,53,55,34,41,41,41,40,41}
 local _cofrqtw=""
