@@ -44,12 +44,11 @@ local function _notif(t, c, d)
  _lastNotif = tick()
  pcall(function() _v9:Notify({Title=t, Content=c, Duration=d or 3}) end) end
 -- ===== VALORES POR DEFECTO =====
-local _DEF={WS=16,TP=1,RAD=20,RF=1}
+local _DEF={WS=16,TP=1,RF=1}
 local _s1={AR=false,IJ=false,WS={E=false,V=_DEF.WS},TP={E=false,V=_DEF.TP},NC=false,UI={K="E"},KB={D="P",R="L",T="T"},ER={E=false,HT=6,TD=66,WT=0.3,HC=0,LHT=0,IT=false,RT=3,Db=0.08},MB={D=false}}
-local _b1,_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9=true,nil,nil,nil,nil,nil,nil,nil,nil
-local _disabledScripts,_charAddedConn,_extra={},nil,{}
-local _arCfg={RingCenter=Vector3.new(0,5,0),RingRadius=_DEF.RAD,Anchored=false,ConstantMode=false}
-local _arProtectUntil,_wsConnAR=0,nil
+local _b1,_c1,_c2,_c4,_c5,_c6,_c7,_c9=true,nil,nil,nil,nil,nil,nil,nil
+local _disabledScripts,_extra={},{}
+local _arCfg={ConstantMode=false}
 -- ===== GUARDADO DE MOVILIDAD =====
 local function _wf(f,d)
  pcall(function()
@@ -65,8 +64,7 @@ local _mvFile,_mvOn,_mvReady,_mvLast="UltraXHub/Movilidad.json",false,false,""
 local function _mvWrite(d) _G[HUB_ID.."_Mv"]=d; _wf(_mvFile,d) end
 local function _mvSave(force)
  if not (_mvOn and _b1) then return end
- local c=_arCfg.RingCenter
- local d={on=true,rad=_arCfg.RingRadius,an=_arCfg.Anchored,cx=c.X,cy=c.Y,cz=c.Z,pid=game.PlaceId,arc=_arCfg.ConstantMode,ws=_s1.WS.V,wse=_s1.WS.E,tp=_s1.TP.V,tpe=_s1.TP.E,ar=_s1.AR,er=_s1.ER.E,ij=_s1.IJ,nc=_s1.NC}
+ local d={on=true,arc=_arCfg.ConstantMode,ws=_s1.WS.V,wse=_s1.WS.E,tp=_s1.TP.V,tpe=_s1.TP.E,ar=_s1.AR,er=_s1.ER.E,ij=_s1.IJ,nc=_s1.NC}
  local sig=_v7:JSONEncode(d)
  if force or sig~=_mvLast then _mvLast=sig; _mvWrite(d) end end
 local _mvS=_rf(_mvFile,"_Mv")
@@ -78,10 +76,7 @@ if _mvS.on==true then
  _s1.WS.E=_mvS.wse==true; _s1.TP.E=_mvS.tpe==true
  _s1.AR=_mvS.ar==true; _s1.ER.E=_mvS.er==true
  _s1.IJ=_mvS.ij==true; _s1.NC=_mvS.nc==true
- _arCfg.ConstantMode=_mvS.arc==true
- local r,x,y,z=tonumber(_mvS.rad),tonumber(_mvS.cx),tonumber(_mvS.cy),tonumber(_mvS.cz)
- if r and r>0 then _arCfg.RingRadius=r end
- if _mvS.an==true and _mvS.pid==game.PlaceId and x and y and z then _arCfg.Anchored=true; _arCfg.RingCenter=Vector3.new(x,y,z) end end
+ _arCfg.ConstantMode=_mvS.arc==true end
 -- ===== GUARDADO DE KEYBINDS =====
 local _kbFile,_kbOn,_kbLast,_kbE="UltraXHub/Keybinds.json",false,"",{} -- _kbE: su .Value es la tecla actual
 local function _kbWrite(d) _G[HUB_ID.."_Kb"]=d; _wf(_kbFile,d) end
@@ -153,115 +148,91 @@ local function _fC(st)
  else
   local h=_v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid")
   if h then h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true); h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true) end end end
--- ===== ANTI-RAGDOLL V2 (RING) =====
-local function _f1(st)
- _s1.AR = st
- if st then
-  if _c3 then _c3:Disconnect(); _c3 = nil end
-  if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
-  local badStates = {
-[Enum.HumanoidStateType.Physics] = true,
-[Enum.HumanoidStateType.FallingDown] = true,
-[Enum.HumanoidStateType.GettingUp] = true,
-[Enum.HumanoidStateType.Ragdoll] = false
-  }
-  local ST_R, ST_F = Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.FallingDown
-  local _aChar, _aH, _aHRP = nil, nil, nil
-  local _nearMelee, _nearPush, _scanT, _blocked = false, false, 0, false
-  local function isInsideRing(pos)
-   local c, r = _arCfg.RingCenter, _arCfg.RingRadius
-   local dx, dz = pos.X - c.X, pos.Z - c.Z
-   return dx * dx + dz * dz <= r * r end
-  local function triggerProtection(sec)
-   local t = tick() + sec
-   if t > _arProtectUntil then _arProtectUntil = t end end
-  local function scan(myPos)
-   local m, p = false, false
-   for _, pl in ipairs(_v1:GetPlayers()) do
-    local ch = pl ~= _v8 and pl.Character
-    if ch then
-     local hrp = ch.PrimaryPart or ch:FindFirstChild("HumanoidRootPart")
-     if hrp then
-      local dv = hrp.Position - myPos
-      local d2 = dv:Dot(dv)
-      if d2 <= 400 and not p then
-       for _, it in ipairs(ch:GetChildren()) do
-        if it:IsA("Tool") then
-         local n = it.Name:lower()
-         if n:find("push", 1, true) or n:find("rpg", 1, true) or n:find("rocket", 1, true) then p = true break end end end end
-      if d2 <= 81 and not m then
-       local hum = ch:FindFirstChildOfClass("Humanoid")
-       if hum and hum.Health > 0 then m = true end end end end
-    if m and p then break end end
-   _nearMelee, _nearPush = m, p end
-  local function refreshScan(pos)
-   local now = os.clock()
-   if now - _scanT >= 0.2 then _scanT = now; scan(pos) end end
-  local function setBlock(h, on)
-   if h:GetStateEnabled(ST_R) == on then h:SetStateEnabled(ST_R, not on) end
-   if h:GetStateEnabled(ST_F) == on then h:SetStateEnabled(ST_F, not on) end end
-  local function protect(h)
-   setBlock(h, true)
-   _blocked = true
-   if badStates[h:GetState()] then h:ChangeState(Enum.HumanoidStateType.Running) end
-   if h.PlatformStand then h.PlatformStand = false end
-   _arFire() end
-  local function nameProj(o)
-   local nm = o.Name:lower()
-   return nm:find("rocket", 1, true) or nm:find("rpg", 1, true) or nm:find("missile", 1, true) or nm:find("ball", 1, true) or nm:find("rock", 1, true) or nm:find("prop", 1, true) end
-  _wsConnAR = workspace.DescendantAdded:Connect(function(obj)
-   if not _s1.AR or _arCfg.ConstantMode then return end
-   local isExp = obj:IsA("Explosion")
-   if not isExp and not obj:IsA("BasePart") then return end
-   if _arProtectUntil - tick() >= 2.5 then return end
-   local hrp = _aHRP
-   if not hrp or not hrp.Parent then return end
-   local myPos = hrp.Position
-   if _nearMelee and isInsideRing(myPos) then return end
-   if isExp then
-    if (obj.Position - myPos).Magnitude <= 35 then triggerProtection(2.5) end
-   else
-    local o = obj.Position - myPos
-    if o.X * o.X + o.Y * o.Y + o.Z * o.Z > 3600 then return end
-    if obj.Anchored and not nameProj(obj) then return end
-    task.defer(function()
-     if obj and obj.Parent and hrp and hrp.Parent then
-      local d = (obj.Position - hrp.Position).Magnitude
-      if d <= 25 and (obj.AssemblyLinearVelocity.Magnitude >= 35 or nameProj(obj)) then triggerProtection(2.0) end end end) end end)
-  _c3 = _v3.Heartbeat:Connect(function()
-   if not _s1.AR then return end
-   local char = _v8.Character
-   if not char then return end
-   if char ~= _aChar or not _aH or not _aH.Parent or not _aHRP or not _aHRP.Parent then
-    _aChar = char
-    _aH = char:FindFirstChildOfClass("Humanoid")
-    _aHRP = char:FindFirstChild("HumanoidRootPart")
-    _blocked = false end
-   local hrp, h = _aHRP, _aH
-   if not hrp or not h then return end
-   if _arCfg.ConstantMode then _blocked = false return end
-   local myPos = hrp.Position
-   refreshScan(myPos)
-   local allowNow = _nearMelee and isInsideRing(myPos) and not _nearPush
-   if _nearPush then triggerProtection(1.5) end
-   if not allowNow and badStates[h:GetState()] then triggerProtection(1.5) end
-   if not allowNow and tick() < _arProtectUntil then protect(h)
-   elseif _blocked then _blocked = false; setBlock(h, false) end end)
-  disableBadScripts(_v8.Character)
-  if _charAddedConn then _charAddedConn:Disconnect() end
-  _charAddedConn = _v8.CharacterAdded:Connect(function(char)
-   if _s1.AR then
-    for i = #_disabledScripts, 1, -1 do
-     local s = _disabledScripts[i]
-     if not s or not s.Parent then table.remove(_disabledScripts, i) end end
-    task.wait(1.5)
-    disableBadScripts(char) end end)
- else
-  if _c3 then _c3:Disconnect(); _c3 = nil end
-  if _wsConnAR then _wsConnAR:Disconnect(); _wsConnAR = nil end
-  if _charAddedConn then _charAddedConn:Disconnect(); _charAddedConn = nil end
-  _arProtectUntil = 0
-  if not _arCfg.ConstantMode then _arRestore() end end end
+-- ===== ANTI-RAGDOLL (ANTI-EMPUJE) =====
+local _f1
+do
+ local ESPERA,DURACION,RANGO=0.3,1.5,25
+ local ultimo,golpe,salto,actual,entra,sale,evC=0,-DURACION,-1,nil,nil,nil,nil
+ local conexiones,partes,motores={},{},{}
+ local T=Enum.HumanoidStateType
+ local malos={[T.Physics]=true,[T.Ragdoll]=true,[T.FallingDown]=true,[T.GettingUp]=true}
+ local function guardar(o)
+  if o:IsA("BasePart") then partes[o]=true
+  elseif o:IsA("Motor6D") then motores[o]=true
+  elseif o:IsA("LocalScript") and not o.Disabled then
+   local n=o.Name:lower()
+   if n:find("stun") or n:find("fall") or n:find("ragdoll") then o.Disabled=true; table.insert(_disabledScripts,o) end end end
+ local function soltar()
+  if entra then entra:Disconnect(); entra=nil end
+  if sale then sale:Disconnect(); sale=nil end
+  actual=nil; table.clear(partes); table.clear(motores) end
+ local function cargar(char)
+  soltar(); actual=char; disableBadScripts(char)
+  entra=char.DescendantAdded:Connect(guardar)
+  sale=char.DescendantRemoving:Connect(function(o) partes[o]=nil; motores[o]=nil end)
+  for _,o in ipairs(char:GetDescendants()) do guardar(o) end end
+ local function datos()
+  local char=_v8.Character
+  local hum=char and char:FindFirstChildOfClass("Humanoid")
+  if hum and hum.Health>0 then
+   if char~=actual and _s1.AR then cargar(char) end
+   return char,hum end end
+ local function restaurar()
+  local char,hum=datos()
+  if not char then return end
+  for m in pairs(motores) do if not m.Enabled then m.Enabled=true end end
+  hum.PlatformStand=false
+  if malos[hum:GetState()] then hum:ChangeState(T.Running) end end
+ local function levantar()
+  if not _s1.AR or not datos() then return end
+  golpe=os.clock(); restaurar()
+  if os.clock()-ultimo<ESPERA then return end
+  ultimo=os.clock()
+  local ev=_ragEv(); if ev then pcall(ev.FireServer,ev,false) end
+  task.defer(restaurar) end
+ local function caido()
+  local char,hum=datos()
+  if not char then return false end
+  if malos[hum:GetState()] then return true end
+  for m in pairs(motores) do if not m.Enabled then return true end end
+  return false end
+ local function frenar()
+  if os.clock()-golpe>DURACION then return end
+  local char,hum=datos()
+  if not char then return end
+  local mover=hum.MoveDirection*hum.WalkSpeed
+  if hum.Jump or hum:GetState()==T.Jumping then salto=os.clock() end
+  local fuerza=hum.UseJumpPower and hum.JumpPower or math.sqrt(2*workspace.Gravity*hum.JumpHeight)
+  local subir=os.clock()-salto<0.6 and fuerza or 0
+  for p in pairs(partes) do
+   p.AssemblyLinearVelocity=Vector3.new(mover.X,math.min(p.AssemblyLinearVelocity.Y,subir),mover.Z)
+   p.AssemblyAngularVelocity=Vector3.zero end end
+ function _f1(st)
+  _s1.AR=st
+  for _,c in ipairs(conexiones) do c:Disconnect() end
+  table.clear(conexiones); soltar()
+  if evC then evC:Disconnect(); evC=nil end
+  if not st then
+   golpe=-DURACION
+   if not _arCfg.ConstantMode then _arRestore() end
+   return end
+  conexiones[1]=_v3.Heartbeat:Connect(function()
+   if not evC then
+    local ev=_ragEv()
+    if ev then evC=ev.OnClientEvent:Connect(function(estado) if estado==true then task.defer(levantar) end end) end end
+   local char,hum=datos()
+   if char then
+    if hum:GetStateEnabled(T.Ragdoll) then hum:SetStateEnabled(T.Ragdoll,false) end
+    if hum:GetStateEnabled(T.FallingDown) then hum:SetStateEnabled(T.FallingDown,false) end end
+   if caido() then levantar() end end)
+  conexiones[2]=_v3.Stepped:Connect(frenar)
+  conexiones[3]=_v3.Heartbeat:Connect(frenar)
+  conexiones[4]=workspace.DescendantAdded:Connect(function(e)
+   if not e:IsA("Explosion") then return end
+   local char=datos()
+   local root=char and char:FindFirstChild("HumanoidRootPart")
+   if root and (e.Position-root.Position).Magnitude<=e.BlastRadius+RANGO then
+    e.BlastPressure=0; golpe=os.clock(); frenar() end end) end end
 _c1=_v2.JumpRequest:Connect(function() local h=_s1.IJ and _v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid"); if h then h:ChangeState(3) end end)
 local _cc, _ch, _chrp = nil, nil, nil
 _c2=_v3.Heartbeat:Connect(function(dt)
@@ -382,7 +353,7 @@ local _okW,_w1=pcall(_v9.CreateWindow,_v9,{
 })
 if not _okW or not _w1 then
  _b1=false
- for _,c in pairs({_c1,_c2,_c3,_c4,_c5,_c6,_c7,_c9,_charAddedConn,_wsConnAR}) do if c then pcall(function() c:Disconnect() end) end end
+ for _,c in pairs({_c1,_c2,_c4,_c5,_c6,_c7,_c9}) do if c then pcall(function() c:Disconnect() end) end end
  for _,c in ipairs(_extra) do pcall(function() c:Disconnect() end) end
  pcall(function() _g1:Destroy() end); Unlock() return end
 _uiKey=function() _w1:Toggle() end
@@ -439,11 +410,11 @@ task.spawn(function()
   warn("[HsHub] No se pudieron enlazar todos los tags como botones. Verifica que existan en el UI.") end end)
 -- ===== PESTAÑA MOVILIDAD =====
 local _tb1=_w1:Tab({Title="Movilidad",Icon="solar:running-bold"})
-local function _numIn(title,desc,def,val,nm,set,pos,box)
+local function _numIn(title,desc,def,val,nm,set)
  local init=false
- (box or _tb1):Input({Title=title,Desc=desc,Placeholder="En defecto "..def,Value=val,Callback=function(t)
+ _tb1:Input({Title=title,Desc=desc,Placeholder="En defecto "..def,Value=val,Callback=function(t)
   local v=tonumber(t)
-  if v and v==v and math.abs(v)<math.huge and (not pos or v>0) then set(v)
+  if v and v==v and math.abs(v)<math.huge then set(v)
   else set(def); if init then _notif("Ajuste automático",nm..def.." por defecto.",3) end end
   init=true end}) end
 _numIn("Walk Speed","Modifica tu velocidad de movimiento",_DEF.WS,(_mvOn and _s1.WS.V~=_DEF.WS) and tostring(_s1.WS.V) or nil,"Velocidad restaurada a ",function(v) _s1.WS.V=v end)
@@ -452,18 +423,6 @@ _numIn("TP Walk","Distancia de teletransporte por paso",_DEF.TP,(_mvOn and _s1.T
 _tgDash=_tb1:Toggle({Title="Loop TP Walk",Desc="Avanza ignorando colisiones (Dash)",Value=_s1.TP.E,Callback=function(s) _setDash(s,true) end})
 _tb1:Toggle({Title="Anti-Ragdoll",Desc="Evita que tu personaje se caiga o tropiece (No hay daño de caída)",Value=_s1.AR,Callback=_f1})
 local _secAR=_tb1:Section({Title="Anti-Ragdoll Extra",Box=true,Opened=false})
-_secAR:Toggle({Title="📍 Anclar Ring",Desc="Activa para usar tu posición actual como centro del ring",Value=_arCfg.Anchored,Callback=function(s)
- _arCfg.Anchored = s
- if s then
-  if _v8.Character then
-   local hrp = _v8.Character:FindFirstChild("HumanoidRootPart")
-   if hrp then
-    _arCfg.RingCenter = hrp.Position
-    _notif("Anti-Ragdoll", "Ring anclado a tu posición actual.", 3) end end
- else
-  _arCfg.RingCenter = Vector3.new(0, 5, 0)
-  _notif("Anti-Ragdoll", "Ring desanclado (Centro restaurado).", 3) end end})
-_numIn("Radio del Ring","Distancia del centro a la que te proteges",_DEF.RAD,tostring(_arCfg.RingRadius),"Radio del Ring restaurado a ",function(v) _arCfg.RingRadius=v end,true,_secAR)
 _secAR:Toggle({Title="Anti-Ragdoll Constante",Desc="Desactiva el Ring y protege siempre (Útil para otros juegos)",Value=_arCfg.ConstantMode,Callback=_fC})
 _tb1:Toggle({Title="Escape Ragdoll",Desc="Te libera automáticamente de del cooldonw o que te papen",Value=_s1.ER.E,Callback=function(s) _s1.ER.E=s end})
 _tb1:Toggle({Title="Infinite Jump",Desc="Te permite saltar en el aire sin límites",Value=_s1.IJ,Callback=function(s) _s1.IJ=s end})
@@ -610,8 +569,7 @@ _cleanup = function()
  if ws and _v8.Character then
   local h = _v8.Character:FindFirstChildOfClass("Humanoid")
   if h then h.WalkSpeed = _DEF.WS end end
- _arProtectUntil = 0
- for _, c in pairs({_c1, _c2, _c3, _c4, _c5, _c6, _c7, _c9, _charAddedConn, _wsConnAR}) do
+ for _, c in pairs({_c1, _c2, _c4, _c5, _c6, _c7, _c9}) do
   if c then pcall(function() c:Disconnect() end) end end
  for _, c in ipairs(_extra) do
   pcall(function() c:Disconnect() end) end
