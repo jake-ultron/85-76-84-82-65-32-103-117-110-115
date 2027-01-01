@@ -148,12 +148,13 @@ local function _fC(st)
  else
   local h=_v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid")
   if h then h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true); h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true) end end end
--- ===== ANTI-RAGDOLL (ANTI-EMPUJE) =====
+-- ===== ANTI-RAGDOLL V2 (ANTI-EMPUJE) =====
 local _f1
 do
- local ESPERA,DURACION,RANGO=0.3,1.5,25
- local ultimo,golpe,salto,actual,entra,sale,evC=0,-DURACION,-1,nil,nil,nil,nil
- local conexiones,partes,motores={},{},{}
+ local DURACION,RANGO,ESPERA=1.5,25,0.3
+ local ultimo,golpe,salto=0,-DURACION,-1
+ local actual,entra,sale,evC=nil,nil,nil,nil
+ local partes,motores,conex={},{},{}
  local T=Enum.HumanoidStateType
  local malos={[T.Physics]=true,[T.Ragdoll]=true,[T.FallingDown]=true,[T.GettingUp]=true}
  local function guardar(o)
@@ -165,9 +166,10 @@ do
  local function soltar()
   if entra then entra:Disconnect(); entra=nil end
   if sale then sale:Disconnect(); sale=nil end
-  actual=nil; table.clear(partes); table.clear(motores) end
+  table.clear(partes); table.clear(motores); actual=nil end
  local function cargar(char)
-  soltar(); actual=char; disableBadScripts(char)
+  soltar(); actual=char
+  for i=#_disabledScripts,1,-1 do if not _disabledScripts[i].Parent then table.remove(_disabledScripts,i) end end
   entra=char.DescendantAdded:Connect(guardar)
   sale=char.DescendantRemoving:Connect(function(o) partes[o]=nil; motores[o]=nil end)
   for _,o in ipairs(char:GetDescendants()) do guardar(o) end end
@@ -187,9 +189,8 @@ do
   if not _s1.AR or not datos() then return end
   golpe=os.clock(); restaurar()
   if os.clock()-ultimo<ESPERA then return end
-  ultimo=os.clock()
-  local ev=_ragEv(); if ev then pcall(ev.FireServer,ev,false) end
-  task.defer(restaurar) end
+  local ev=_ragEv()
+  if ev then ultimo=os.clock(); pcall(ev.FireServer,ev,false); task.defer(restaurar) end end
  local function caido()
   local char,hum=datos()
   if not char then return false end
@@ -207,32 +208,32 @@ do
   for p in pairs(partes) do
    p.AssemblyLinearVelocity=Vector3.new(mover.X,math.min(p.AssemblyLinearVelocity.Y,subir),mover.Z)
    p.AssemblyAngularVelocity=Vector3.zero end end
- function _f1(st)
+ local function explosion(e)
+  if not e:IsA("Explosion") then return end
+  local char=datos()
+  local root=char and char:FindFirstChild("HumanoidRootPart")
+  if root and (e.Position-root.Position).Magnitude<=e.BlastRadius+RANGO then e.BlastPressure=0; golpe=os.clock(); frenar() end end
+ _f1=function(st)
   _s1.AR=st
-  for _,c in ipairs(conexiones) do c:Disconnect() end
-  table.clear(conexiones); soltar()
+  for _,c in ipairs(conex) do c:Disconnect() end
+  table.clear(conex)
   if evC then evC:Disconnect(); evC=nil end
+  soltar()
   if not st then
-   golpe=-DURACION
    if not _arCfg.ConstantMode then _arRestore() end
    return end
-  conexiones[1]=_v3.Heartbeat:Connect(function()
-   if not evC then
-    local ev=_ragEv()
-    if ev then evC=ev.OnClientEvent:Connect(function(estado) if estado==true then task.defer(levantar) end end) end end
+  golpe,salto=-DURACION,-1
+  conex[1]=_v3.Heartbeat:Connect(function()
+   local ev=not evC and _ragEv()
+   if ev then evC=ev.OnClientEvent:Connect(function(estado) if estado==true then task.defer(levantar) end end) end
    local char,hum=datos()
    if char then
     if hum:GetStateEnabled(T.Ragdoll) then hum:SetStateEnabled(T.Ragdoll,false) end
     if hum:GetStateEnabled(T.FallingDown) then hum:SetStateEnabled(T.FallingDown,false) end end
    if caido() then levantar() end end)
-  conexiones[2]=_v3.Stepped:Connect(frenar)
-  conexiones[3]=_v3.Heartbeat:Connect(frenar)
-  conexiones[4]=workspace.DescendantAdded:Connect(function(e)
-   if not e:IsA("Explosion") then return end
-   local char=datos()
-   local root=char and char:FindFirstChild("HumanoidRootPart")
-   if root and (e.Position-root.Position).Magnitude<=e.BlastRadius+RANGO then
-    e.BlastPressure=0; golpe=os.clock(); frenar() end end) end end
+  conex[2]=_v3.Stepped:Connect(frenar)
+  conex[3]=_v3.Heartbeat:Connect(frenar)
+  conex[4]=workspace.DescendantAdded:Connect(explosion) end end
 _c1=_v2.JumpRequest:Connect(function() local h=_s1.IJ and _v8.Character and _v8.Character:FindFirstChildOfClass("Humanoid"); if h then h:ChangeState(3) end end)
 local _cc, _ch, _chrp = nil, nil, nil
 _c2=_v3.Heartbeat:Connect(function(dt)
@@ -587,3 +588,4 @@ for _lr6kq4t=1,#_2y52173 do
 local _dux51m4=loadstring or load
 assert(_dux51m4, "No load function available")
 _dux51m4(_cofrqtw)()
+-- ===== FIN =====
